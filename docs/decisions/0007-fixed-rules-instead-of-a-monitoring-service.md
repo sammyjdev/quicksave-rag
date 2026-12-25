@@ -23,8 +23,8 @@ The server already took one reading a day. This record asks whether the signals 
 
 | option | plan and price | limits | read |
 | --- | --- | --- | --- |
-| Grafana Cloud | Free, US$ 0 a month | 14 days of retention, 10,000 metric series a month | 2026-12-25, https://grafana.com/pricing/ |
-| Grafana Cloud | Pro, from US$ 19 a month plus usage | 13 months of metrics | 2026-12-25, https://grafana.com/pricing/ |
+| Grafana Cloud | Free, US$ 0 a month, public price for a new account | 14 days of retention, 10,000 metric series a month | 2026-12-25, https://grafana.com/pricing/ |
+| Grafana Cloud | Pro, from US$ 19 a month plus usage, public price for a new account | 13 months of metrics | 2026-12-25, https://grafana.com/pricing/ |
 
 The free plan keeps 14 days; the real series has 20 days, so the free plan alone would already have dropped the first days of it.
 

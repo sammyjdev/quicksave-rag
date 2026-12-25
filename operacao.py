@@ -1,7 +1,7 @@
 """Daily server readings: counts, for each fixed rule, the days outside it, and says what one reading a day cannot see.
 
 Reads only; writes no file and sends nothing. No model: fixed rules, and a person decides what each signal means."""
-import csv, hashlib, io, statistics
+import csv, hashlib, io, math, statistics
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -89,7 +89,12 @@ def ler(texto):
         l = {"data": dia, "nota": x["nota"]}
         for c in COLUNAS[1:-1]:
             try:
-                l[c] = float(x[c])
+                if "_" in x[c]:
+                    raise ValueError(c)
+                v = float(x[c])
+                if not math.isfinite(v) or v < 0:
+                    raise ValueError(c)
+                l[c] = v
             except ValueError:
                 raise SerieError(f"linha {n}: valor que não é número em {c}")
         linhas.append(l)
