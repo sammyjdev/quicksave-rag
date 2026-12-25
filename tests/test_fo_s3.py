@@ -170,6 +170,30 @@ class TestRelatorio(unittest.TestCase):
             self.assertTrue(err.startswith("uso:"), (argv, err))
         self.assertEqual({f.name: sha(f) for f in self.d.iterdir()}, antes)
 
+    def test_FO12_linha_fora_do_formato_e_perguntas_nao_ascii(self):
+        """T-FO-12: a line with a field of the wrong type (null or text cost, list id or state, text token count, no id) exits 4 with the message, not a traceback; a `--perguntas` of non-ASCII digits exits 2 with `uso:`"""
+        p = gravar(self.d, caso_26())
+        c, _, err = rodar(["relatorio-gasto", "--livro", str(p), "--perguntas", "²"])
+        self.assertEqual(c, 2)
+        self.assertTrue(err.startswith("uso:"), err)
+        ruins = {
+            "usd_real nulo": _l("c9", "fechada", 0.01, tokens_api=10, usd_real=None),
+            "usd_real texto": _l("c9", "fechada", 0.01, tokens_api=10, usd_real="0.01"),
+            "id lista": _l(["c9"], "fechada", 0.01, tokens_api=10, usd_real=0.01),
+            "estado lista": _l("c9", ["fechada"], 0.01, tokens_api=10, usd_real=0.01),
+            "tokens texto": _l("c9", "fechada", 0.01, tokens_api="10", usd_real=0.01),
+            "sem id": {k: v for k, v in _l("c9", "fechada", 0.01, usd_real=0.01).items() if k != "id"},
+        }
+        for nome, linha in ruins.items():
+            with self.subTest(caso=nome):
+                q = gravar(self.d, caso_26() + [linha], nome="ruim.jsonl")
+                antes = sha(q)
+                c, out, err = rodar(["relatorio-gasto", "--livro", str(q)])
+                self.assertEqual(c, 4)
+                self.assertIn("livro de gasto ausente ou corrompido", err)
+                self.assertNotIn("US$", out)
+                self.assertEqual(sha(q), antes)
+
     def test_FO08_livro_vazio_e_repetir(self):
         """T-FO-08: a ledger of 0 lines -> exit 0, total 0.0000 and "0 chamadas"; running twice gives the same output"""
         p = self.d / "vazio.jsonl"; p.write_text("", encoding="utf-8")
