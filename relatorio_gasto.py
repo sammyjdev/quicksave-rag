@@ -27,7 +27,7 @@ def opcoes(argv):
         if nome == "--livro":
             livro = valor
         else:
-            if not valor.isdigit() or int(valor) < 1:
+            if not (valor.isascii() and valor.isdigit()) or int(valor) < 1:
                 raise UsoError(valor)
             perguntas = int(valor)
         i += 2
@@ -145,5 +145,10 @@ def main(argv, out, err):
     if marcas == {True, False}:
         print("erro: livro mistura linhas fictícias e reais: nenhum total impresso", file=err)
         return 2
-    out.write(texto(resumir(linhas), p.name, sha, perguntas, marcas == {True}))
+    try:
+        saida = texto(resumir(linhas), p.name, sha, perguntas, marcas == {True})
+    except (TypeError, ValueError, AttributeError, KeyError):
+        print("erro: livro de gasto ausente ou corrompido", file=err)
+        return 4
+    out.write(saida)
     return 0

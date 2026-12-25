@@ -15,7 +15,7 @@ The arms measured are recorded. The verdict was recorded as the second of the op
 
 ## Decision
 
-On 2026-12-22 the owner accepted the verdict: nothing changes, the current arm stays. The recorded reasons: no arm met the development rule; the fastest arm got 78 of 83 right, below the floor; the arm that kept every answer right still had a tail latency of about 5.6 s and cost twice as much. The recorded cause is the variation of the network and the API: the embedding of the question alone passed 2 s at the tail.
+On 2026-12-22 the owner accepted the verdict: nothing changes, the current arm stays. The recorded reasons: no arm met the development rule; the fastest arm got 78 of 83 right, below the floor; the arm that kept every answer right still had a tail latency of about 5.6 s and cost twice as much. The recorded cause is the variation of the network and the API: the embedding of the question alone passed 2 s at the tail. The 7.55 s in [numbers.md](../../numbers.md) is the current arm, which sends one request per call; the arm at about 5.6 s sent two requests and kept the first answer, at twice the cost, so it is left out of that figure (latency round result, 2026-12-22).
 
 ## Consequences
 
