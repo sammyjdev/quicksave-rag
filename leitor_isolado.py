@@ -4,6 +4,7 @@ The child runs `python -I` with only `LANG` in its environment, its input on /de
 limits on virtual memory, CPU time, wall clock, file writes and output size. What it does not contain: the network,
 the files its user can read, and the operating system kernel it shares; see docs/isolation.md."""
 import json, os, resource, selectors, signal, subprocess, sys, textwrap, time
+from pathlib import Path
 
 MIB = 1024 * 1024
 MEMORIA_MIB = 1024
@@ -77,7 +78,9 @@ def rodar(programa, argumento):
                 if resta <= 0:
                     motivo = "tempo de relógio"
                     break
-                if not sel.select(timeout=resta):
+                if not sel.select(timeout=min(resta, 0.05)):
+                    if _saiu(p.pid) and not sel.select(timeout=0):
+                        break
                     continue
                 bloco = os.read(p.stdout.fileno(), 1 << 16)
                 if not bloco:
@@ -87,11 +90,11 @@ def rodar(programa, argumento):
                     motivo = "saída grande"
                     break
                 partes.append(bloco)
-        if motivo is None:
-            try:
-                p.wait(timeout=max(0.0, fim - time.monotonic()))
-            except subprocess.TimeoutExpired:
+        while motivo is None and not _saiu(p.pid):
+            if time.monotonic() >= fim:
                 motivo = "tempo de relógio"
+                break
+            time.sleep(0.01)
     finally:
         _matar(grupo)
         p.stdout.close()
@@ -114,7 +117,14 @@ def rodar(programa, argumento):
     raise LeitorError(motivo, grupo)
 
 
+def _saiu(pid):
+    """True when the child has ended. It is not reaped here (WNOWAIT): it stays a zombie until the group is killed,
+    so its process and group ids cannot be reused before `_matar`."""
+    return os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
+
+
 def ler(path):
-    """The pages of a PDF read by pypdf in a limited child: (pages, "pypdf", version), as `ingest._extrair` returned."""
-    paginas, versao = rodar(LER_PDF, str(path))
+    """The pages of a PDF read by pypdf in a limited child: (pages, "pypdf", version), as `ingest._extrair` returned.
+    The path is made absolute first, because the child runs in `/`."""
+    paginas, versao = rodar(LER_PDF, str(Path(path).resolve()))
     return paginas, "pypdf", versao

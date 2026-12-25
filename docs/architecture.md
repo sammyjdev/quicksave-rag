@@ -77,6 +77,6 @@ The rule for this table is checked by [tests/test_docs.py](../tests/test_docs.py
 
 ## What this design does not do
 
-- It does not isolate the process: the lab runs with the rights of its user. The [threat model](../threat-model.md) lists this and seven other layers, with what each one shows and what it does not.
+- It does not isolate the process, except the PDF reader (see [isolation.md](isolation.md)): the lab runs with the rights of its user. The [threat model](../threat-model.md) lists this and seven other layers, with what each one shows and what it does not.
 - It keeps no log of which passages were retrieved for each question.
 - It runs on one machine, one command at a time; nothing here was built to serve users.

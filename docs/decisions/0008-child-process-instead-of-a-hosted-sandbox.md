@@ -25,8 +25,8 @@ The lab reads PDFs in the same process that holds the API key, with no limit on 
 
 | option | plan and price | condition | read |
 | --- | --- | --- | --- |
-| Modal | Starter, US$ 0 a month plus compute, with US$ 30 of compute credit a month; sandbox CPU US$ 0.1419 per core per hour, memory US$ 0.024 per GiB per hour | public page, account type not stated | 2026-12-23, https://modal.com/pricing |
-| E2B | Hobby, US$ 0 with a one-time credit of US$ 100; Pro, US$ 150 a month plus usage | public page, account type not stated | 2026-12-23, https://e2b.dev/pricing |
+| Modal | Starter, US$ 0 a month plus compute, with US$ 30 of compute credit a month; sandbox CPU US$ 0.1419 per core per hour, memory US$ 0.024 per GiB per hour | public page, account type not stated | 2026-12-25, https://modal.com/pricing |
+| E2B | Hobby, US$ 0 with a one-time credit of US$ 100; Pro, US$ 150 a month plus usage | public page, account type not stated | 2026-12-25, https://e2b.dev/pricing |
 | gVisor | no price: open source, Apache-2.0 | needs to be installed and run on the server | 2026-12-23, https://github.com/google/gvisor |
 | Firecracker | no price: open source, Apache-2.0 | needs to be installed and run on the server | 2026-12-23, https://github.com/firecracker-microvm/firecracker |
 

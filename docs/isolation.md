@@ -8,6 +8,8 @@ The lab reads its documents with pypdf. A PDF that makes the reader spin or swel
 - Its environment holds only `LANG`, so a key in the parent's environment is not passed on.
 - Its input is closed, its working folder is `/`, and it runs in its own process group, so the whole group can be stopped at once.
 - Its output is one JSON text: the pypdf version and a list of texts, one per page. The parent checks that shape before it uses any of it.
+- When the child ends, the parent stops reading even if a program the child started still holds the output open, and it kills the group before it collects the child's exit (T-LI-15).
+- A relative path is made absolute before the child gets it, because the child runs in `/` (T-LI-14).
 
 ## Limits
 
@@ -17,7 +19,7 @@ These are limit tests, not attack tests: each one makes a child go past one limi
 | --- | --- | --- |
 | 1,024 MiB of virtual memory | T-LI-03 | the memory of the parent and of the rest of the run |
 | 120 s of CPU | T-LI-04 | a child that waits without using the CPU; the wall clock covers that |
-| 180 s of wall clock, then the whole process group is killed | T-LI-05, T-LI-10 | work the child hands to another program outside its group |
+| 180 s of wall clock, then the whole process group is killed | T-LI-05, T-LI-10, T-LI-15 | work the child hands to another program outside its group |
 | 0 bytes written to files | T-LI-09 | reading files: the child can read every file of the same user |
 | 64 MiB of output | T-LI-06 | what the output says: a valid text can still be wrong |
 | only `LANG` in the environment | T-LI-02 | a credential kept in a file of the same user |
@@ -44,5 +46,7 @@ That is why the [threat model](../threat-model.md) keeps these layers at `partia
 | 5 of 5 | limits that stopped a toy program before the reader was written: memory, CPU, wall clock, file size, process group | 2026-12-25 | a private toy program | measured |
 
 The comparison and the toy program ran on one server, with Python 3.12 and pypdf 5.1.0. The text of the PDFs is not in this repository.
+
+The memory limit is on virtual memory, while the 222 MiB above is resident memory, so the two do not compare directly. The one virtual figure is 230 MiB, measured once on 2026-12-25 on the same server before the reader was written, and not measured again; what was checked with the limit on is that both PDFs were read in full, with the same text.
 
 Buying a hosted sandbox instead: [decisions/0008-child-process-instead-of-a-hosted-sandbox.md](decisions/0008-child-process-instead-of-a-hosted-sandbox.md).

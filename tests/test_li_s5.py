@@ -158,6 +158,28 @@ class TestLimites(unittest.TestCase):
         time.sleep(1)
         self.assertEqual(vivos(grupo), 0)
 
+    def test_LI15_neto_com_a_saida_aberta_e_grupo_morto_antes_de_colher(self):
+        """T-LI-15: when the child ends while a grandchild keeps its output open, the parent does not wait for the wall clock: it returns the child's pages, or its reason, and the group has 0 live processes 1 s later; the group is killed while the child is still unreaped"""
+        import leitor_isolado
+        neto = "if os.fork() == 0:\n    time.sleep(60)\n    os._exit(0)\n"
+        matar, vistos = leitor_isolado._matar, []
+
+        def espia(grupo):
+            vistos.append(os.waitid(os.P_PID, grupo, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None)
+            matar(grupo)
+
+        with mock.patch.object(leitor_isolado, "RELOGIO_S", 30), mock.patch.object(leitor_isolado, "_matar", espia):
+            t0 = time.monotonic()
+            paginas, _ = leitor_isolado.rodar("import time\n" + neto + SAIDA % "['ok']", "")
+            self.assertEqual(paginas, ["ok"])
+            with mock.patch.object(leitor_isolado, "CPU_S", 1):
+                e = motivo("import time\n" + neto + "while True:\n    pass").erro
+            self.assertEqual(e.motivo, "tempo de CPU")
+            self.assertLess(time.monotonic() - t0, 15)
+        self.assertEqual(vistos, [True, True])
+        time.sleep(1)
+        self.assertEqual(vivos(e.grupo), 0)
+
 
 class TestLeitura(unittest.TestCase):
     def test_LI11_mesmas_paginas_que_a_leitura_direta(self):
@@ -170,6 +192,23 @@ class TestLeitura(unittest.TestCase):
                     p.write_bytes(make_pdf(pags))
                     direto = [(x.extract_text() or "") for x in pypdf.PdfReader(str(p)).pages]
                     self.assertEqual(leitor_isolado.ler(p), (direto, "pypdf", pypdf.__version__))
+
+    def test_LI14_caminho_relativo(self):
+        """T-LI-14: a path relative to the parent's folder reads the same pages as the absolute path, through `ler` and through `ingest._extrair`; the child's folder stays `/`"""
+        import ingest, leitor_isolado
+        volta = os.getcwd()
+        self.addCleanup(os.chdir, volta)
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "sub").mkdir()
+            (Path(d) / "sub" / "rel.pdf").write_bytes(make_pdf(PAGS))
+            absoluto = leitor_isolado.ler(Path(d) / "sub" / "rel.pdf")
+            os.chdir(d)
+            self.assertEqual(leitor_isolado.ler("sub/rel.pdf"), absoluto)
+            self.assertEqual(leitor_isolado.ler(Path("sub/rel.pdf")), absoluto)
+            self.assertEqual(ingest._extrair(Path("sub") / "rel.pdf"), absoluto)
+            os.chdir(volta)
+        paginas, _ = leitor_isolado.rodar(SAIDA % "[os.getcwd()]", "")
+        self.assertEqual(paginas, ["/"])
 
 
 class TestIngerir(Base):
