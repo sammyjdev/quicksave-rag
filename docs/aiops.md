@@ -22,7 +22,7 @@ These are fixed rules, with no model. The real series behind this page is 20 day
 .venv/bin/python -I lab.py relatorio-operacao --serie exemplos/operacao-ficticia.csv
 ```
 
-It needs no `--base`, no key and no network, writes no file and leaves the series unchanged. A missing file, a missing column, a repeated date or a value that is not a number exits with code 2 and names the line. The README shows the whole output.
+It needs no `--base`, no key and no network, writes no file and leaves the series unchanged. A missing column, a repeated date or a value that is not a valid number (not a number, not finite, negative or written with `_`) exits with code 2 and names the line; a missing file exits with code 2 and says the series is missing or unreadable. The README shows the whole output.
 
 ## What it found
 

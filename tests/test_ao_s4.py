@@ -191,6 +191,22 @@ class TestRelatorio(unittest.TestCase):
         self.assertEqual(codigo, 0)
         self.assertNotIn("DADOS FICTÍCIOS", out)
 
+    def test_AO10_valor_nao_finito_negativo_ou_com_sublinhado(self):
+        """T-AO-10: a reading of `nan`, `inf`, `-inf`, a negative number or a number written with `_` is not a valid number: exit 2 with the line and no count"""
+        for valor in ("nan", "NaN", "inf", "-inf", "-5", "1_0"):
+            with self.subTest(valor=valor):
+                d = self.d / f"v{len(list(self.d.iterdir()))}"; d.mkdir()
+                base = [_linha("2026-01-01"), _linha("2026-01-02"), _linha("2026-01-03")]
+                base[1][2] = valor
+                p = gravar(d, base)
+                antes = _sha_pasta(d)
+                codigo, out, err = rodar(["--serie", str(p)])
+                self.assertEqual(codigo, 2)
+                self.assertEqual(out, "")
+                self.assertTrue(err.startswith("erro: "), err)
+                self.assertIn("linha 3", err)
+                self.assertEqual(_sha_pasta(d), antes)
+
 
 class TestExemplo(unittest.TestCase):
     def test_AO08_serie_ficticia(self):
