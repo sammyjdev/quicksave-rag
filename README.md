@@ -2,6 +2,12 @@
 
 This is a short account of a hobby-scale retrieval-augmented question answering lab: a few hundred pages of Creative Commons rules text, 183 questions in English and Portuguese (150 in the first round, 33 Portuguese ones added to the development split in the second), and a handful of search arms compared on a fixed split. It is written to explain how results were decided, not to sell a system.
 
+## Where to start
+
+- Short read (about 3 minutes, no code): [docs/overview.md](docs/overview.md), or in Portuguese [docs/resumo.md](docs/resumo.md).
+- Technical read: [docs/architecture.md](docs/architecture.md), then the decision records in [docs/decisions/](docs/decisions/) and the [threat-model.md](threat-model.md).
+- Hands on: run the tests, as in [Running the tests](#running-the-tests); they need no data, no key and no network.
+
 ## What was built
 
 - Search over page-sized passages, with keyword, vector and hybrid arms, and an optional reranker on the top results.
