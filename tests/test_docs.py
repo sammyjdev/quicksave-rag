@@ -374,5 +374,221 @@ class TestCasosPlantados(unittest.TestCase):
         self.assertIn("permissions", problemas_workflow(WF_OK.replace("contents: read", "contents: write")))
 
 
+# Later parts of the showcase: spend, operations and isolation pages, buy-vs-build records and plan pages.
+COLUNAS_RESULTADO = ("number", "what", "period", "source", "type")
+TIPOS_RESULTADO = ("measured", "fictitious")
+PARTES_COMPRA = ("Need", "Buy", "Build", "Decision", "When I would buy", "Evidence")
+LACUNA_PRECO = "hosted price not read"
+CICLO_FINOPS = ("Before the call", "During the call", "After the call")
+
+
+def _celulas(linha):
+    return [c.strip() for c in linha.strip().strip("|").split("|")]
+
+
+def problemas_tabelas(texto):
+    """Result tables: at least 1, with exactly the 5 columns, and `type` only `measured` or `fictitious` on every row."""
+    p, achou, cab = [], False, None
+    for l in texto.splitlines():
+        if not l.lstrip().startswith("|"):
+            cab = None
+            continue
+        c = _celulas(l)
+        if cab is None:
+            cab = c
+            if "number" in [x.lower() for x in c]:
+                achou = True
+                if tuple(x.lower() for x in c) != COLUNAS_RESULTADO:
+                    p.append(f"colunas: {c}")
+            continue
+        if set("".join(c)) <= set("-: ") or "number" not in [x.lower() for x in cab]:
+            continue
+        if len(c) != len(COLUNAS_RESULTADO) or c[-1] not in TIPOS_RESULTADO:
+            p.append(f"type: {l.strip()}")
+    if not achou:
+        p.append("sem tabela de resultados")
+    return p
+
+
+def _secao(texto, nome):
+    m = re.search(rf"(?ms)^##\s+{re.escape(nome)}\s*$(.*?)(?=^##\s|\Z)", texto)
+    return m.group(1) if m else None
+
+
+def problemas_compra(texto):
+    """A buy-vs-build record: the 5 record parts, the 6 buy-vs-build parts, and each price with a date and an https address."""
+    p = problemas_registro(texto)
+    p += [f"falta a parte {x}" for x in PARTES_COMPRA if x not in _partes(texto)]
+    for l in texto.splitlines():
+        if re.search(r"US\$\s*\d", l) and LACUNA_PRECO not in l and not (DATA.search(l) and "https://" in l):
+            p.append(f"preço sem data ou endereço: {l.strip()}")
+    return p
+
+
+def problemas_criterios_plano(texto):
+    """The criteria of a plan page: 3 to 6 items, each naming the test that checks it."""
+    sec = _secao(texto, "Criteria") or ""
+    itens = [l for l in sec.splitlines() if re.match(r"\s*(?:[-*]|\d+\.)\s", l)]
+    p = [] if 3 <= len(itens) <= 6 else [f"{len(itens)} critérios"]
+    p += [f"sem teste: {l.strip()}" for l in itens if not re.search(r"T-[A-Z]{2}-\d\d|test_\w+", l)]
+    return p
+
+
+def problemas_finops(texto):
+    """The spend page: the 3 parts of the cycle, each linking code and a test, a part on what it does not do,
+    the 2 measured totals, and the 2 sentences on where the numbers come from."""
+    p = []
+    for nome in CICLO_FINOPS:
+        sec = _secao(texto, nome)
+        if sec is None:
+            p.append(f"falta a parte {nome}")
+            continue
+        alvos = LINK.findall(sec)
+        if not any(re.search(r"(^|/)\w+\.py(#.*)?$", a) and "tests/" not in a for a in alvos):
+            p.append(f"{nome}: sem link para o código")
+        if not any(re.search(r"tests/test_\w+\.py", a) for a in alvos):
+            p.append(f"{nome}: sem link para o teste")
+    if _secao(texto, "What it does not do") is None:
+        p.append("falta a parte What it does not do")
+    for n in ("0.3652", "0.4159"):
+        if not re.search(rf"(?m)^\|\s*US\$ {re.escape(n)}\s*\|.*\|\s*measured\s*\|\s*$", texto):
+            p.append(f"falta a linha {n}")
+    for frase in ("from the lab's own ledger", "the provider's bill was not checked against the ledger"):
+        if frase not in texto:
+            p.append(f"falta: {frase}")
+    return p
+
+
+def bloco_depois(texto, marca, lingua):
+    """The fenced block of `lingua` that follows the first `marca`."""
+    i = texto.find(marca)
+    if i < 0:
+        return None
+    m = re.compile(rf"```{lingua}\n(.*?)```", re.S).search(texto, i)
+    return m.group(1) if m else None
+
+
+class TestDocsEtapas(unittest.TestCase):
+    def test_VT19_readme_mostra_o_comando_de_gasto(self):
+        """T-VT-19: README shows `relatorio-gasto` on the example ledger with its byte-exact output, no longer says no command is a first step, and its 3rd "Where to start" line is the command"""
+        import subprocess, sys
+        r = _ler("README.md")
+        self.assertNotIn("None of them is a first step", r)
+        sec = r.split("## Where to start", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("relatorio-gasto", [l for l in sec.splitlines() if l.startswith("- ")][2])
+        cmd = bloco_depois(r, "## Spend report", "sh")
+        self.assertIsNotNone(cmd)
+        argv = cmd.strip().split()
+        self.assertEqual(argv[:4], [".venv/bin/python", "-I", "lab.py", "relatorio-gasto"])
+        self.assertIn("exemplos/gasto-ficticio.jsonl", argv)
+        saida = subprocess.run([sys.executable, "-I", "lab.py"] + argv[3:], cwd=RAIZ, capture_output=True, timeout=60,
+                               env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
+        self.assertEqual(saida.returncode, 0, saida.stderr)
+        self.assertEqual(bloco_depois(r, cmd, "text"), saida.stdout.decode("utf-8"))
+
+    def test_VT20_pagina_de_gasto(self):
+        """T-VT-20: `docs/finops.md` follows its rules"""
+        t = _ler("docs/finops.md")
+        self.assertEqual(problemas_finops(t), [])
+
+    def test_VT21_tabelas_de_resultado(self):
+        """T-VT-21: every result page that exists has result tables with the 5 columns and a valid type"""
+        for nome in ("finops.md", "aiops.md", "isolation.md"):
+            arq = RAIZ / "docs" / nome
+            if arq.exists():
+                with self.subTest(nome=nome):
+                    self.assertEqual(problemas_tabelas(arq.read_text(encoding="utf-8")), [])
+
+    def test_VT22_registros_de_compra(self):
+        """T-VT-22: records 0006 on are buy-vs-build records with all parts and dated prices"""
+        regs = sorted((RAIZ / "docs" / "decisions").glob("[0-9][0-9][0-9][0-9]-*.md"))
+        compra = [r for r in regs if int(r.name[:4]) >= 6]
+        self.assertGreaterEqual(len(compra), 1)
+        for r in compra:
+            with self.subTest(r=r.name):
+                self.assertEqual(problemas_compra(r.read_text(encoding="utf-8")), [])
+
+    def test_VT23_paginas_de_plano_das_etapas(self):
+        """T-VT-23: the spend step has a plan page, and every plan page has 3 to 6 criteria, each naming its test"""
+        self.assertTrue((RAIZ / "docs" / "plans" / "finops.md").exists())
+        for r in sorted((RAIZ / "docs" / "plans").glob("*.md")):
+            with self.subTest(r=r.name):
+                self.assertEqual(problemas_criterios_plano(r.read_text(encoding="utf-8")), [])
+
+
+COMPRA_OK = """Written after the decision, from dated project records.
+
+# 0006 x
+
+Decided: 2026-01-30
+Written: 2026-01-31
+
+## Context
+x
+## Need
+x
+## Options
+x
+## Buy
+| plan | price | read |
+| --- | --- | --- |
+| Free | US$ 0 a month | 2026-01-31, https://example.invalid/pricing |
+## Build
+x
+## Decision
+x
+## When I would buy
+x
+## Consequences
+x
+## Evidence
+x
+"""
+
+TABELA_OK = """| number | what | period | source | type |
+| --- | --- | --- | --- | --- |
+| US$ 1.0000 | x | 2026-01-31 | x | measured |
+"""
+
+
+class TestCasosPlantadosEtapas(unittest.TestCase):
+    def test_VT24_tabela_sem_type(self):
+        """T-VT-24: a result row with an empty or unknown `type`, or a table without the 5 columns, is caught"""
+        self.assertEqual(problemas_tabelas(TABELA_OK), [])
+        self.assertTrue(problemas_tabelas(TABELA_OK.replace("| measured |", "|  |")))
+        self.assertTrue(problemas_tabelas(TABELA_OK.replace("| measured |", "| estimated |")))
+        self.assertTrue(problemas_tabelas(TABELA_OK.replace("| source |", "|")))
+        self.assertIn("sem tabela de resultados", problemas_tabelas("texto"))
+
+    def test_VT25_compra_sem_parte_ou_preco_sem_data(self):
+        """T-VT-25: a buy-vs-build record without a part, or with a price without a date, is caught; a written gap is accepted"""
+        self.assertEqual(problemas_compra(COMPRA_OK), [])
+        self.assertIn("falta a parte When I would buy", problemas_compra(COMPRA_OK.replace("## When I would buy", "## Later")))
+        self.assertTrue(problemas_compra(COMPRA_OK.replace("2026-01-31, https", "https")))
+        self.assertEqual(problemas_compra(COMPRA_OK + "Pro: US$ 9, hosted price not read\n"), [])
+
+    def test_VT26_criterios_do_plano(self):
+        """T-VT-26: a plan page with 2 criteria, or a criterion without a test, is caught"""
+        ok = "## Criteria\n- a (T-FO-01)\n- b (test_x)\n- c (T-FO-02)\n## Out of scope\n"
+        self.assertEqual(problemas_criterios_plano(ok), [])
+        self.assertTrue(problemas_criterios_plano(ok.replace("- c (T-FO-02)\n", "")))
+        self.assertTrue(problemas_criterios_plano(ok.replace("(test_x)", "(none)")))
+
+    def test_VT27_pagina_de_gasto_errada(self):
+        """T-VT-27: the spend page without a cycle part, a test link or a sentence is caught"""
+        ok = ("## Before the call\n[a](../gasto.py) [t](../tests/test_r2_s1.py)\n"
+              "## During the call\n[a](../gasto.py) [t](../tests/test_r2_s1.py)\n"
+              "## After the call\n[a](../gasto.py) [t](../tests/test_r2_s1.py)\n"
+              "## What it does not do\nx\n"
+              "| US$ 0.3652 | a | b | c | measured |\n| US$ 0.4159 | a | b | c | measured |\n"
+              "from the lab's own ledger; the provider's bill was not checked against the ledger\n")
+        self.assertEqual(problemas_finops(ok), [])
+        self.assertIn("During the call: sem link para o teste",
+                      problemas_finops(ok.replace("## During the call\n[a](../gasto.py) [t](../tests/test_r2_s1.py)", "## During the call\n[a](../gasto.py)")))
+        self.assertIn("falta a parte After the call", problemas_finops(ok.replace("## After the call", "## Later")))
+        self.assertIn("falta a linha 0.4159", problemas_finops(ok.replace("| US$ 0.4159", "| US$ 0.4160")))
+        self.assertTrue(problemas_finops(ok.replace("from the lab's own ledger", "")))
+
+
 if __name__ == "__main__":
     unittest.main()

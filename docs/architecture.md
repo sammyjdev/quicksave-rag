@@ -54,6 +54,7 @@ Every call that costs money goes through the spend guard before it reaches the n
 | `ram.py` | memory ceiling per process and free memory at start | tests/test_s3_busca.py |
 | `registro.py` | single run registry, one line per decision, chained by hash | tests/test_mv_s1.py |
 | `relatorio.py` | reports, each ending with the human verdict line | tests/test_mv_s3.py |
+| `relatorio_gasto.py` | spend report: reads one ledger and prints totals, states, real against estimated and the share of each limit; writes nothing | tests/test_fo_s3.py |
 | `reproducao.py` | redoes the development check at no cost, read-only | tests/test_mv_s3.py |
 | `rerank.py` | local reranker, only from the listed models | tests/test_r2_s5.py |
 | `rerank_r2.py` | round 2 reranker arms and the arms of the final run | tests/test_r2_s5.py |

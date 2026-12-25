@@ -1,0 +1,13 @@
+{"t": "2026-01-31T12:01:00Z", "id": "est-0001", "estado": "estimativa", "comando": "estimar", "slice": "S3", "usd_est": 0.06, "nota": "ficticio"}
+{"t": "2026-01-31T12:02:00Z", "id": "c0001", "comando": "avaliar", "slice": "S3", "modelo": "exemplo/embedder", "tokens_est": 1200, "usd_est": 0.012, "estado": "estimada", "nota": "ficticio"}
+{"t": "2026-01-31T12:03:00Z", "id": "c0001", "comando": "avaliar", "slice": "S3", "modelo": "exemplo/embedder", "tokens_est": 1200, "usd_est": 0.012, "estado": "reservada", "nota": "ficticio"}
+{"t": "2026-01-31T12:04:00Z", "id": "c0001", "comando": "avaliar", "slice": "S3", "modelo": "exemplo/embedder", "tokens_est": 1200, "usd_est": 0.012, "estado": "fechada", "tokens_api": 1000, "usd_real": 0.01, "nota": "ficticio"}
+{"t": "2026-01-31T12:05:00Z", "id": "c0002", "comando": "avaliar", "slice": "S3", "modelo": "exemplo/reranker", "tokens_est": 2500, "usd_est": 0.025, "estado": "estimada", "nota": "ficticio"}
+{"t": "2026-01-31T12:06:00Z", "id": "c0002", "comando": "avaliar", "slice": "S3", "modelo": "exemplo/reranker", "tokens_est": 2500, "usd_est": 0.025, "estado": "reservada", "nota": "ficticio"}
+{"t": "2026-01-31T12:07:00Z", "id": "c0002", "comando": "avaliar", "slice": "S3", "modelo": "exemplo/reranker", "tokens_est": 2500, "usd_est": 0.025, "estado": "fechada", "tokens_api": 1900, "usd_real": 0.02, "nota": "ficticio"}
+{"t": "2026-01-31T12:08:00Z", "id": "c0003", "comando": "avaliar", "slice": "S4", "modelo": "exemplo/reranker", "tokens_est": 500, "usd_est": 0.005, "estado": "estimada", "nota": "ficticio"}
+{"t": "2026-01-31T12:09:00Z", "id": "c0003", "comando": "avaliar", "slice": "S4", "modelo": "exemplo/reranker", "tokens_est": 500, "usd_est": 0.005, "estado": "reservada", "nota": "ficticio"}
+{"t": "2026-01-31T12:10:00Z", "id": "c0003", "comando": "avaliar", "slice": "S4", "modelo": "exemplo/reranker", "tokens_est": 500, "usd_est": 0.005, "estado": "falhou", "nota": "ficticio"}
+{"t": "2026-01-31T12:11:00Z", "id": "c0004", "comando": "final", "slice": "S4", "modelo": "exemplo/llm", "tokens_est": 50000, "usd_est": 0.5, "estado": "recusada", "nota": "ficticio"}
+{"t": "2026-01-31T12:12:00Z", "id": "c0005", "comando": "final", "slice": "S4", "modelo": "exemplo/llm", "tokens_est": 400, "usd_est": 0.004, "estado": "estimada", "nota": "ficticio"}
+{"t": "2026-01-31T12:13:00Z", "id": "c0005", "comando": "final", "slice": "S4", "modelo": "exemplo/llm", "tokens_est": 400, "usd_est": 0.004, "estado": "reservada", "nota": "ficticio"}
