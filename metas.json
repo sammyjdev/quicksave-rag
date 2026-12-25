@@ -1,0 +1,32 @@
+{
+ "metas": {
+  "HIT5": 0.7,
+  "P95_S": 0.5,
+  "RAM_GIB": 1.5
+ },
+ "metas_r2": {
+  "HIT5": 0.7,
+  "P95_S": 0.5,
+  "RAM_GIB": 1.5,
+  "PT_HIT5": 0.5,
+  "GASTO_PARADA_USD": 0.8,
+  "GASTO_DEV_USD": 0.6,
+  "P95_ELIMINA": false,
+  "TETO_USD": 1.0
+ },
+ "metas_lat": {
+  "P95_S": 2.0,
+  "P95_DEV_S": 1.6,
+  "HIT5_FINAL": 90,
+  "PT_FINAL": 29,
+  "HIT5_DEV": 79,
+  "PT_DEV": 46,
+  "RAM_GIB": 1.5,
+  "GASTO_DEV_USD": 0.6,
+  "GASTO_PARADA_USD": 0.8,
+  "TETO_USD": 1.0,
+  "HEDGE_S": 1.0,
+  "EM_VOO_MAX": 4,
+  "PREVISAO_BRACO_USD": 0.2
+ }
+}

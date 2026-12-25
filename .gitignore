@@ -1,0 +1,6 @@
+.venv/
+modelos/*
+!modelos/MODELOS.md
+indices/
+__pycache__/
+*.pyc
