@@ -1,6 +1,6 @@
 # A small retrieval lab, and what it can and cannot show
 
-This is a short account of a hobby-scale retrieval-augmented question answering lab: a few hundred pages of Creative Commons rules text, 150 questions in English and Portuguese, and a handful of search arms compared on a fixed split. It is written to explain how results were decided, not to sell a system.
+This is a short account of a hobby-scale retrieval-augmented question answering lab: a few hundred pages of Creative Commons rules text, 183 questions in English and Portuguese (150 in the first round, 33 Portuguese ones added to the development split in the second), and a handful of search arms compared on a fixed split. It is written to explain how results were decided, not to sell a system.
 
 ## What was built
 
@@ -9,6 +9,8 @@ This is a short account of a hobby-scale retrieval-augmented question answering 
 - A run registry where every line holds the hash of the line before it, and a gate that compares a new run with the last accepted one.
 
 Numbers are in `numbers.md`; each has its count, split and date.
+
+The code was written by AI agents under my direction. The names in the code, the command names and the program messages are in Portuguese; the comments are in English, and the glossary at the end translates the terms that recur.
 
 ## Results in one paragraph
 
@@ -38,15 +40,141 @@ The command is `reproduzir-dev --saida <folder>`. It runs offline and costs noth
 2. Level 2 rebuilds the base arm with the local embedding model and compares it item by item with the registry.
 3. Level 3 reads the saved latency cache and recomputes its hit@5.
 
-What does not reproduce without spending: the API arms, their latency, and anything that needs a new call to the API provider. Those are listed as "not redone" in the output, with the reason. The code is not public, so this section does not invite anyone to repeat the runs.
+What does not reproduce without spending: the API arms, their latency, and anything that needs a new call to the API provider. Those are listed as "not redone" in the output, with the reason.
+
+All three levels need private evidence: the saved per-question results, the registry and the latency cache. None of it is in this repository, so in a clean clone `reproduzir-dev` stops with exit code 2. The code and its tests are here; no corpus, indexes, weights or run records are included.
 
 ## Honest limits
 
 - One question set, one run per arm; the intervals are the only statement of uncertainty.
 - The questions come from one family of documents.
 - The threat model in `threat-model.md` lists what the lab does not do about isolation.
-- The documents behind the corpus are credited in `ATTRIBUTION.md`; the two models named are in `NOTICE.md`.
+- The documents behind the corpus are credited in `ATTRIBUTION.md`; the models named are in `NOTICE.md`.
 
 ## Resumo em português
 
-Laboratório pequeno de busca com resposta citada. A rodada 1, só com modelos locais, fez 67/100; a rodada 2, com busca por vetor e reranqueador por API, fez 95/100 (+28,0 pontos pareados). O texto traz uma troca entre qualidade e latência, uma retratação da regra do portão (de 33 para 83 perguntas, com o limite superior do intervalo abaixo de zero), o teto do conjunto de desenvolvimento (83/83), a frase de que o ganho de 67 para 95 não tem causa isolada e a seção de reprodução com `reproduzir-dev`. O código não é público.
+Laboratório pequeno de busca com resposta citada. A rodada 1, só com modelos locais, fez 67/100; a rodada 2, com busca por vetor e reranqueador por API, fez 95/100 (+28,0 pontos pareados). O texto traz uma troca entre qualidade e latência, uma retratação da regra do portão (de 33 para 83 perguntas, com o limite superior do intervalo abaixo de zero), o teto do conjunto de desenvolvimento (83/83), a frase de que o ganho de 67 para 95 não tem causa isolada e a seção de reprodução com `reproduzir-dev`. O código e os testes estão neste repositório; o corpus, os índices, os pesos e os registros das rodadas não vêm junto.
+
+## Running the tests
+
+Python 3.12 on Linux. The tests use fake data in temporary folders and open no connection.
+
+```sh
+git clone <repo-url> lab
+cd lab
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements-test.txt
+env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 .venv/bin/python -I -m unittest discover -s tests -t .
+```
+
+One test is skipped when `unshare` cannot cut the network of a child process.
+
+This repository holds the code and its tests only: no corpus, indexes, weights or run records are included. The tests need none of them.
+
+`modelos/MODELOS.md` is in Portuguese because the code reads it: it is the table of the local models, their pinned revisions and the sha256 of their weights. The first line of `requirements.txt` is a Portuguese comment about the CPU index for torch; that file is kept byte for byte as the lab pinned it.
+
+## Folder layout
+
+`lab.py` expects to sit at `tools/lab-rag/` inside a base folder. When it runs anywhere else, every command needs `--base <folder>`, and that folder must hold:
+
+- `corpus-rpg/`: the PDF documents and `ATRIBUICAO.md`, the table of their licenses (your own corpus).
+- `evidence/lab-rag/` (and `evidence/lab-rag-r2/`, `evidence/lab-rag-lat/` for the later rounds): questions, per-question results and run outputs.
+- `tools/lab-rag/`: the price files, `metas.json`, the spend ledger and the saved choices.
+- `cadeias/<id>/`: one folder per round (`rodada-1`, `rodada-2`, `rodada-latencia`), each with a state file that records the hash of the question set.
+
+## Commands
+
+Run as `.venv/bin/python -I lab.py <command> [options]`. In a clean clone, with no data, no key and no network, every command below exits with code 2 and the message `erro: fora do checkout principal: use --base <pasta>`, before it reads any file or opens any connection. None of them is a first step: each one needs data that is not in this repository.
+
+| Command | Needs | Exit code in a clean clone |
+|---|---|---|
+| `ingerir`, `amostra`, `indexar`, `sortear` | needs your own corpus | 2 |
+| `chunk-llm`, `indexar-api` | needs your own corpus, and the API variables | 2 |
+| `conferir-perguntas`, `amostra-revisor`, `avaliar`, `responder`, `escolher`, `final`, `estimar`, `ganho` | needs your own corpus and private evidence | 2 |
+| `sortear-r2`, `conferir-r2`, `amostra-revisor-r2`, `escolher-r2`, `avaliar-r2 --braco base` | needs your own corpus and private evidence | 2 |
+| `fumaca-api`, `avaliar-r2 --braco emb:...\|rr:...\|llm:...` | needs your own corpus, private evidence and the API variables | 2 |
+| `final-r2` | needs your own corpus, private evidence and, for an API arm, the API variables | 2 |
+| `lat-s1` to `lat-s5`, `avaliar-lat`, `escolher-lat`, `final-lat` | needs your own corpus, private evidence and the API variables (without them `lat-s1` measures only the local arm; `escolher-lat` calls nothing) | 2 |
+| `registrar`, `portao`, `conferir-registro`, `reproduzir-dev --saida <folder>` | needs private evidence (the registry and saved results) | 2 |
+
+With `--base` pointing at a folder that lacks the data, every command exits with code 2 and a message that names what is missing (`erro: ...`), before any connection. The one exception is `conferir-registro`, which reports an empty registry and exits with code 0.
+
+## API contract
+
+Only the commands that call the API need it: `fumaca-api`, `indexar-api`, `chunk-llm`, `avaliar-r2 --braco emb:...|rr:...|llm:...`, `final-r2` (API arms only), `lat-s1` to `lat-s5`, `avaliar-lat` and `final-lat`. `estimar --slice S3|S4|S5|S6` prints the estimate per arm and calls nothing.
+
+They read three variables from the process environment, and nothing else:
+
+- `LAB_API_BASE`: the base address of an OpenAI-compatible API. It must start with `https://`. The code appends `/openai/embeddings` and `/openai/chat/completions` to it, so give the base without those paths.
+- `LAB_API_KEY`: the key, sent only in the `Authorization: Bearer` header.
+- `LAB_LLM_MODELO`: the id of the chat model, needed by `chunk-llm` and `fumaca-api`.
+
+If one is missing, or the address does not start with `https://`, `lab.py` exits with code 2, names the variable and opens no connection. Set the key in the environment of one command only. Never `echo` it, never run with `set -x`, never pass it as an argument and never write it to a file.
+
+## Spend limits
+
+The limits live in `metas.json` and are read again before every call: commands on the development split stop at US$ 0.60, a round stops at US$ 0.80, and the ceiling is US$ 1.00. The ledger `gasto.jsonl` only gets new lines, under a lock.
+
+## Prices
+
+Each paid command reads its price file (`precos-r2.json`, or `precos-lat.json` for the latency commands) from `tools/lab-rag/`. A model whose `acessado_em` is not today's date makes the command exit with code 4 before any call. The example below is fictitious: the models, prices and address are invented.
+
+```json
+{"modelos": {
+  "exemplo/embedder": {"usd_1m_entrada": 0.01, "usd_1m_saida": null, "fonte": "https://example.invalid/pricing", "acessado_em": "2026-01-31"},
+  "exemplo/llm": {"usd_1m_entrada": 0.02, "usd_1m_saida": 0.04, "fonte": "https://example.invalid/pricing", "acessado_em": "2026-01-31"}
+}}
+```
+
+## What may leave the machine
+
+Only page text that meets all 3 conditions is sent: the license `CC-BY-4.0`, `api` in the 8th column of the document's line in `corpus-rpg/ATRIBUICAO.md` (a line with 7 columns counts as `local`), and the document id in `API_PERMITIDOS` of `api_braco.py`. Any other text makes `api_braco.py` exit with code 2 before the call. The questions of the lab and the fixed instructions in the code are the only other text sent. A page with fewer than 20 characters, not counting spaces, is not indexed.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | ok (for `portao`, also `passa` and `revisao humana`) |
+| 2 | wrong input, rule or text of another origin; missing variable or blocked command; broken registry chain; file outside the gate rules |
+| 3 | RAM ceiling |
+| 4 | spend ceiling, price not read today, missing or corrupt spend ledger, estimator below the real cost |
+| 5 | the API failed (after 3 attempts) |
+| 6 | `portao` failed the arm (`hi` < 0) |
+
+## Glossary
+
+The Portuguese terms that recur in commands, files and messages:
+
+| Term | Meaning |
+|---|---|
+| `amostra` | sample |
+| `avaliar` | evaluate |
+| `braço` | arm (one search configuration) |
+| `cadeia` | chain (the folder of one round) |
+| `chave` | key |
+| `conferir` | check |
+| `dono` | owner |
+| `escolher`, `escolha` | choose, choice |
+| `estimar` | estimate |
+| `falta` | missing |
+| `fumaça` | smoke test |
+| `ganho` | gain |
+| `gasto` | spend |
+| `indexar` | index |
+| `ingerir` | ingest |
+| `livro` | ledger |
+| `página` | page |
+| `parada` | stop limit |
+| `pergunta`, `perguntas` | question, questions |
+| `portão` | gate |
+| `preço`, `preços` | price, prices |
+| `registro`, `registrar` | registry, register |
+| `reproduzir` | reproduce |
+| `responder` | answer |
+| `revisor` | reviewer |
+| `rodada` | round |
+| `saída` | output |
+| `sortear` | draw (at random) |
+| `teto` | ceiling |
+| `trecho` | passage |
+| `veredito humano` | human verdict |
