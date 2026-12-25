@@ -590,5 +590,78 @@ class TestCasosPlantadosEtapas(unittest.TestCase):
         self.assertTrue(problemas_finops(ok.replace("from the lab's own ledger", "")))
 
 
+CASO_AIOPS = ("Signal:", "Hypothesis:", "Not measured:", "Decision by a person:")
+HORA = re.compile(r"\b\d{1,2}:\d{2}\b")
+
+
+def problemas_aiops(texto):
+    """The daily-readings page: fixed rules and no model, with the reason; 1 case as signal, hypothesis, what was not
+    measured and a person's decision; links to the code and its test; what one reading a day cannot see; the
+    read-only line; no clock time; and, while the causes of the 3 real events are not explained, no measured row."""
+    p = []
+    baixo = texto.lower()
+    for frase in ("fixed rules", "no model", "20 days", "one server", "train", "test"):
+        if frase not in baixo:
+            p.append(f"falta: {frase}")
+    caso = _secao(texto, "One case") or ""
+    p += [f"caso sem {x}" for x in CASO_AIOPS if x not in caso]
+    alvos = LINK.findall(texto)
+    if "../operacao.py" not in alvos:
+        p.append("sem link para o código")
+    if not any(re.search(r"tests/test_\w+\.py", a) for a in alvos):
+        p.append("sem link para o teste")
+    if _secao(texto, "What the daily reading cannot see") is None:
+        p.append("falta a parte What the daily reading cannot see")
+    if "Read only: 0 alerts, 0 actions" not in texto:
+        p.append("falta: Read only: 0 alerts, 0 actions")
+    p += [f"hora: {h}" for h in HORA.findall(texto)]
+    p += [f"linha medida: {l.strip()}" for l in texto.splitlines()
+          if l.lstrip().startswith("|") and _celulas(l)[-1:] == ["measured"]]
+    return p
+
+
+class TestDocsOperacao(unittest.TestCase):
+    def test_VT28_readme_mostra_o_comando_de_operacao(self):
+        """T-VT-28: README shows `relatorio-operacao` on the example series with its byte-exact output, and its 3rd "Where to start" line names it"""
+        import subprocess, sys
+        r = _ler("README.md")
+        sec = r.split("## Where to start", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("relatorio-operacao", [l for l in sec.splitlines() if l.startswith("- ")][2])
+        cmd = bloco_depois(r, "## Daily readings", "sh")
+        self.assertIsNotNone(cmd)
+        argv = cmd.strip().split()
+        self.assertEqual(argv[:4], [".venv/bin/python", "-I", "lab.py", "relatorio-operacao"])
+        self.assertIn("exemplos/operacao-ficticia.csv", argv)
+        saida = subprocess.run([sys.executable, "-I", "lab.py"] + argv[3:], cwd=RAIZ, capture_output=True, timeout=60,
+                               env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
+        self.assertEqual(saida.returncode, 0, saida.stderr)
+        self.assertEqual(bloco_depois(r, cmd, "text"), saida.stdout.decode("utf-8"))
+
+    def test_VT29_pagina_de_operacao(self):
+        """T-VT-29: `docs/aiops.md` follows its rules, record 0007 compares with the hosted service and its 14 days, and the step has a plan page"""
+        self.assertEqual(problemas_aiops(_ler("docs/aiops.md")), [])
+        regs = list((RAIZ / "docs" / "decisions").glob("0007-*.md"))
+        self.assertEqual(len(regs), 1)
+        t = regs[0].read_text(encoding="utf-8")
+        for frase in ("Grafana Cloud", "14 days", "20 days"):
+            self.assertIn(frase, t)
+        self.assertTrue((RAIZ / "docs" / "plans" / "aiops.md").exists())
+
+    def test_VT30_pagina_de_operacao_errada(self):
+        """T-VT-30: the daily-readings page with a clock time, a measured row, a case without a part or without the read-only line is caught"""
+        ok = ("Fixed rules, no model: 20 days of one server are too few to train or to test one.\n"
+              "[c](../operacao.py) [t](../tests/test_ao_s4.py)\n"
+              "## One case\nSignal: a\nHypothesis: b\nNot measured: c\nDecision by a person: d\n"
+              "## What the daily reading cannot see\nx\nRead only: 0 alerts, 0 actions\n"
+              "| 1 | a | b | c | fictitious |\n")
+        self.assertEqual(problemas_aiops(ok), [])
+        self.assertIn("hora: 14:32", problemas_aiops(ok + "at 14:32\n"))
+        self.assertTrue(problemas_aiops(ok.replace("| fictitious |", "| measured |")))
+        self.assertIn("caso sem Hypothesis:", problemas_aiops(ok.replace("Hypothesis: b\n", "")))
+        self.assertTrue(problemas_aiops(ok.replace("Read only: 0 alerts, 0 actions", "")))
+        self.assertTrue(problemas_aiops(ok.replace("no model", "a model")))
+
+
+
 if __name__ == "__main__":
     unittest.main()
