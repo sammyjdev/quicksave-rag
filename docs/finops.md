@@ -1,6 +1,6 @@
 # Spend: how each paid call is limited, recorded and checked
 
-FinOps here means one small thing: knowing, before and after each paid call to the API, what it costs and how much of the limit is left. Two rounds of the lab called an API provider for embeddings and reranking. Every call went through the spend guard in [gasto.py](../gasto.py), and the guard writes one ledger, `gasto.jsonl`, that only gets new lines.
+FinOps here means one small thing: knowing, before and after each paid call to the API, what it costs and how much of the limit is left. Two rounds of the lab called one API provider, named here only by its role: it served the embedding model, the passage cutter and the reranker ([decision record 0004](decisions/0004-search-and-reranker-through-an-api.md)). Every call went through the spend guard in [gasto.py](../gasto.py), and the guard writes one ledger, `gasto.jsonl`, that only gets new lines.
 
 The report `relatorio-gasto` reads that ledger and prints the totals. It runs in a clean clone on the fictitious ledger [exemplos/gasto-ficticio.jsonl](../exemplos/gasto-ficticio.jsonl); the README shows the command and its output.
 
@@ -33,6 +33,8 @@ The two real ledgers were read with the same command, from the lab's own ledger,
 | US$ 0.3652 | spend of round 2: 3,775 closed calls; real against estimated cost 0.815 | 2026-12-21 | `relatorio-gasto` on the round 2 ledger | measured |
 | US$ 0.4159 | spend of the latency round: 2,545 closed calls; real against estimated cost 0.842 | 2026-12-22 | `relatorio-gasto` on the latency round ledger | measured |
 | US$ 0.0390 | total of the example ledger in this repository | none | [exemplos/gasto-ficticio.jsonl](../exemplos/gasto-ficticio.jsonl) | fictitious |
+
+The round 2 ledger also holds 1 reservation that was never closed; the report lists it under what to check and counts it at its estimate, which is below US$ 0.0001 of the total.
 
 In both rounds the real cost was below the estimate, so the estimator erred on the side of stopping early. These numbers say what the lab recorded, not what the account was charged.
 
