@@ -45,6 +45,7 @@ Every call that costs money goes through the spend guard before it reaches the n
 | `gitcheck.py` | git state read from the files of `.git`, without running git | tests/test_s5_resposta.py |
 | `ingest.py` | PDF ingestion, only for documents whose license is recorded | tests/test_s1_ingestao.py |
 | `lab.py` | command line: reads arguments and calls the modules | tests/test_cp_s4.py |
+| `leitor_isolado.py` | reads one PDF in a child process with limits on memory, CPU, wall clock, file writes and output, and checks its output | tests/test_li_s5.py |
 | `metas.py` | round 1 targets, fixed before measuring | tests/test_mv_s1.py |
 | `metas_arquivo.py` | reads one section of `metas.json` | tests/test_mv_s1.py |
 | `metas_lat.py` | targets and limits of the latency round | tests/test_lat_s1.py |

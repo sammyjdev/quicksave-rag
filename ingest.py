@@ -75,9 +75,12 @@ def tem_texto(t):
 
 
 def _extrair(path):
-    import pypdf
-    r = pypdf.PdfReader(str(path))
-    return [(p.extract_text() or "") for p in r.pages], "pypdf", pypdf.__version__
+    """pypdf reads the PDF in a limited child process (leitor_isolado.py); a stop at a limit becomes an IngestError."""
+    import leitor_isolado
+    try:
+        return leitor_isolado.ler(path)
+    except leitor_isolado.LeitorError as e:
+        raise IngestError(f"{Path(path).name}: leitor parou ({e.motivo})")
 
 
 def _ler_semtexto(ev):
