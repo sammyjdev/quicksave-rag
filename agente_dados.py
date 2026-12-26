@@ -82,12 +82,18 @@ def extrair_codigo(texto):
     return blocos[0] if len(blocos) == 1 else None
 
 
-def responder(pergunta, modelo, gasto, operacao, rodar=None):
-    """Up to 3 attempts. {"ok", "valor", "codigo", "tentativas": [reason of each failed attempt]}."""
+def responder(pergunta, modelo, gasto, operacao, rodar=None, tentativas=TENTATIVAS, cortar=False):
+    """Up to 3 attempts. {"ok", "valor", "codigo", "tentativas": [reason of each failed attempt], "cortada", "vazia"}.
+    With `cortar`, an answer stopped by the output limit is wrong at once: its code does not run."""
     rodar = rodar or sandbox_codigo.rodar
-    motivos, codigo, correcao = [], None, None
-    for n in range(1, TENTATIVAS + 1):
-        codigo = extrair_codigo(modelo.pedir(pergunta, tentativa=n, correcao=correcao))
+    motivos, codigo, correcao, texto = [], None, None, None
+    for n in range(1, tentativas + 1):
+        texto = modelo.pedir(pergunta, tentativa=n, correcao=correcao)
+        medidas = getattr(modelo, "medidas", None)
+        if cortar and medidas and medidas[-1]["parada"] in modelos_agente.CORTE:
+            motivos.append("cortada pelo limite")
+            return {"ok": False, "valor": None, "codigo": None, "tentativas": motivos, "cortada": True, "vazia": False}
+        codigo = extrair_codigo(texto)
         if codigo is None:
             motivos.append("sem bloco de código")
             correcao = {"codigo": None, "erro": "sem bloco de código", "linha": None}
@@ -98,11 +104,11 @@ def responder(pergunta, modelo, gasto, operacao, rodar=None):
             continue
         r = rodar(codigo, gasto, operacao)
         if r["ok"]:
-            return {"ok": True, "valor": r["valor"], "codigo": codigo, "tentativas": motivos}
+            return {"ok": True, "valor": r["valor"], "codigo": codigo, "tentativas": motivos, "cortada": False, "vazia": False}
         motivos.append(r["motivo"])
         # only a name from a fixed list and the line go back to the model, never the message
         correcao = {"codigo": codigo, "erro": r.get("erro") or r["motivo"], "linha": r.get("linha")}
-    return {"ok": False, "valor": None, "codigo": codigo, "tentativas": motivos}
+    return {"ok": False, "valor": None, "codigo": codigo, "tentativas": motivos, "cortada": False, "vazia": not texto}
 
 
 def mostrar(valor):
