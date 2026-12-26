@@ -27,7 +27,7 @@ Every call that costs money goes through the spend guard before it reaches the n
 
 | module | what it does | test that covers it |
 |---|---|---|
-| `agente_dados.py` | data agent: one question, code from a model, run in the sandbox, a checked value on the screen | tests/test_sb_s1.py |
+| `agente_dados.py` | data agent: one question, code from a model, run in the sandbox, a checked value on the screen | tests/test_sb_s1.py, tests/test_sb_s3.py |
 | `api_braco.py` | API client: the only module that talks to the network; address and key come only from the environment | tests/test_cp_s3.py |
 | `api_r2.py` | round 2: API smoke test, indexing through the API with a cache, and the embedding arms | tests/test_r2_s3.py |
 | `avaliacao.py` | `indexar` and `avaliar` on the development split | tests/test_s4_vetor.py |
@@ -41,7 +41,7 @@ Every call that costs money goes through the spend guard before it reaches the n
 | `final_lat.py` | last step of the latency round | tests/test_lat_s6.py |
 | `final_r2.py` | last step of round 2 | tests/test_r2_s6.py |
 | `ganho.py` | paired gain by percentile bootstrap | tests/test_mv_s2.py |
-| `gasto.py` | spend guard: estimate, limit check, ledger, close with the API's count | tests/test_r2_s1.py |
+| `gasto.py` | spend guard: estimate, limit check, ledger, close with the API's count, and for the data agent each cache part at its own price | tests/test_r2_s1.py, tests/test_sb_s3.py |
 | `gerar.py` | local answer generator | tests/test_s5_resposta.py |
 | `gitcheck.py` | git state read from the files of `.git`, without running git | tests/test_s5_resposta.py |
 | `ingest.py` | PDF ingestion, only for documents whose license is recorded | tests/test_s1_ingestao.py |
@@ -51,14 +51,14 @@ Every call that costs money goes through the spend guard before it reaches the n
 | `metas_arquivo.py` | reads one section of `metas.json` | tests/test_mv_s1.py |
 | `metas_lat.py` | targets and limits of the latency round | tests/test_lat_s1.py |
 | `metas_r2.py` | targets and spend limits of round 2 | tests/test_r2_s1.py |
-| `modelos_agente.py` | the models the data agent can ask for code, starting with the fake model that costs nothing | tests/test_sb_s1.py |
+| `modelos_agente.py` | the models the data agent can ask for code: the fake model that costs nothing and 5 real models, each send reserved in the ledger under a US$ 0.80 ceiling, the key read from a file only at send time | tests/test_sb_s1.py, tests/test_sb_s3.py |
 | `operacao.py` | daily server readings: counts the days outside each fixed rule; writes nothing, sends nothing | tests/test_ao_s4.py |
 | `perguntas.py` | page draw, question check, gold pages and reviewer sample | tests/test_s2_perguntas.py |
 | `portao.py` | gate: a development arm against the last accepted one, on the same questions | tests/test_s1_ingestao.py |
 | `ram.py` | memory ceiling per process and free memory at start | tests/test_s3_busca.py |
 | `registro.py` | single run registry, one line per decision, chained by hash | tests/test_mv_s1.py |
 | `relatorio.py` | reports, each ending with the human verdict line | tests/test_mv_s3.py |
-| `relatorio_gasto.py` | spend report: reads one ledger and prints totals, states, real against estimated and the share of each limit; writes nothing | tests/test_fo_s3.py |
+| `relatorio_gasto.py` | spend report: reads one ledger and prints totals, states, real against estimated and the share of each limit, plus 1 cache line when the ledger has cache counts; writes nothing | tests/test_fo_s3.py, tests/test_sb_s3.py |
 | `reproducao.py` | redoes the development check at no cost, read-only | tests/test_mv_s3.py |
 | `rerank.py` | local reranker, only from the listed models | tests/test_r2_s5.py |
 | `rerank_r2.py` | round 2 reranker arms and the arms of the final run | tests/test_r2_s5.py |

@@ -74,8 +74,24 @@ def resumir(linhas):
         "usd": (sum(l.get("usd_real") or 0.0 for l in fechadas), sum(l.get("usd_est", 0.0) for l in fechadas)),
         "tokens": (sum(l["tokens_api"] for l in com_contagem), sum(l.get("tokens_est", 0) for l in com_contagem)),
         "n_fechadas": len(fechadas),
+        "cache": _cache([l for l in fechadas if "cache_lido" in l]),
         "conferir": conferir,
     }
+
+
+def _cache(linhas):
+    """(cache read, cache written, input) over the data agent's closed calls; None when no line reported that part."""
+    if not linhas:
+        return None
+
+    def soma(campo):
+        vals = [l.get(campo) for l in linhas if l.get(campo) is not None]
+        return sum(vals) if vals else None
+    return soma("cache_lido"), soma("cache_gravado"), soma("tokens_entrada") or 0
+
+
+def _ou(n):
+    return "não informado" if n is None else str(n)
 
 
 def _ids(ids):
@@ -109,6 +125,10 @@ def texto(r, nome, sha, perguntas, ficticio):
         (ur, ue), (tr, te) = r["usd"], r["tokens"]
         s.append(f"  US$ {ur:.4f} real / {ue:.4f} estimado = {_razao(ur, ue)}")
         s.append(f"  tokens {tr} real / {te} estimado = {_razao(tr, te)}" if te else "  tokens: sem contagem da API")
+        if r.get("cache"):
+            lidos, gravados, entrada = r["cache"]
+            pct = _virgula(100 * lidos / entrada, 1) + "%" if entrada and lidos is not None else "não informado"
+            s.append(f"  tokens em cache: {_ou(lidos)} lidos, {_ou(gravados)} gravados, de {entrada} de entrada ({pct})")
     else:
         s.append("  sem chamadas fechadas")
     s.append("parte usada dos limites (metas_r2, lidos de metas.json):")
