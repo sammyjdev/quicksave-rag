@@ -138,5 +138,8 @@ def main(argv, out, err):
     except sandbox_codigo.SandboxIndisponivel as e:
         print(f"erro: {e}", file=err)
         return 6
+    except KeyboardInterrupt:  # the sandbox group was already killed by rodar's finally
+        print("interrompido: nada mais foi executado", file=err)
+        return 130
     out.write(tela(pergunta, modelo, r, ficticio(gasto, operacao)))
     return 0 if r["ok"] else 7

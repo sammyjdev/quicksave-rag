@@ -39,7 +39,7 @@ class ContaProcessos:
     """Counts the processes the code under test creates through subprocess.Popen."""
 
     def __init__(self):
-        self.cmds = []
+        self.cmds, self.kwargs, self.pids = [], [], []
         self._orig = subprocess.Popen
 
     def __enter__(self):
@@ -48,7 +48,9 @@ class ContaProcessos:
         class Popen(self._orig):
             def __init__(self, cmd, *a, **k):
                 conta.cmds.append(list(cmd))
+                conta.kwargs.append(dict(k))
                 super().__init__(cmd, *a, **k)
+                conta.pids.append(self.pid)
 
         subprocess.Popen = Popen
         return self
