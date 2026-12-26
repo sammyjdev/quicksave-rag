@@ -23,6 +23,10 @@ flowchart TD
 
 Every call that costs money goes through the spend guard before it reaches the network module, and every report ends with a line for a human verdict ([relatorio.py](../relatorio.py)).
 
+## The data agent
+
+A second path, apart from the search lab, answers one question about two data files. `lab.py perguntar "<question>"` asks a model for a short Python program, runs it in a sandbox (a closed place on the server where the program has no network, no files of the user, no key and fixed limits) through `bwrap`, checks the one value it prints and shows it with the code. `lab.py comparar-modelos --ensaio --saida <folder>` runs the 20-question comparison of the 5 models with fake senders. The main program holds the key and talks to the provider through the network module; the program written by the model never does. Where `bwrap` does not work, both exit with code 6; with no valid answer, `perguntar` exits with code 7. The barriers and their tests: [threat-model.md](../threat-model.md#the-data-agent); the choice of `bwrap`: [0009](decisions/0009-bubblewrap-for-model-written-code.md).
+
 ## Modules
 
 | module | what it does | test that covers it |
@@ -67,7 +71,7 @@ Every call that costs money goes through the spend guard before it reaches the n
 | `rodada2.py` | round 2: new Portuguese questions, reviewer sample and baseline | tests/test_r2_s3.py |
 | `rodada_lat.py` | latency round: timing per stage, arms, cache and reports | tests/test_lat_s2.py |
 | `s5.py` | round 1: reranker, cited answers, choice and final | tests/test_r2_s1.py |
-| `sandbox_codigo.py` | runs the code a model wrote inside `bwrap`: no network, no user files, no keys, with limits | tests/test_sb_s1.py |
+| `sandbox_codigo.py` | runs the code a model wrote inside `bwrap`: no network, no user files, no keys, with limits | tests/test_sb_s1.py, tests/test_sb_s2.py |
 | `stats.py` | Wilson 95% interval | tests/test_s2_perguntas.py |
 | `texto_lat.py` | text of each rerank candidate: whole page or a cut | tests/test_lat_s2.py |
 

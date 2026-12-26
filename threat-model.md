@@ -19,4 +19,30 @@ Layer 1 is the one the lab does not have, and the line below is the only place t
 
 Layer 1, process: the lab has no OS sandbox. Nothing here claims it is secure.
 
+That holds for the whole search lab: the commands that read PDFs, build indexes, search and score run with the rights of their user, and the table above stays as it is. The one exception is the data agent below, and only for the code a model writes for it.
+
+## The data agent
+
+`perguntar` and `comparar-modelos` ask a model for a short Python program that answers one question about two data files. The program runs inside `bwrap`, started by [sandbox_codigo.py](sandbox_codigo.py) with one fixed command line; the main program, which holds the key and talks to the provider, runs outside it. Each barrier has 1 test, and each test has a control that shows it would fail without the barrier. Where `bwrap` does not work, the commands exit with code 6 and these tests are skipped with the reason.
+
+| barrier | test | what it does not hold |
+| --- | --- | --- |
+| network: only `lo` inside; a local service, an abstract socket, an outside address and a DNS name all fail | T-SB-12 | the main program, which still has the network |
+| files: the root holds only 8 approved names; `/etc`, `/home`, `/proc`, `/var` and the user's folder do not exist inside | T-SB-13 | `/usr`, which is mounted read-only and can be read |
+| keys: the program sees only `LANG` and `PWD`, and no open file of the main program | T-SB-14 | a key the main program puts in the question or the prompt |
+| disk: writing fails outside `/tmp` and stops at 16 MiB inside it; nothing is left after the run | T-SB-15 | what the program prints, which is checked as a value, not as text |
+| limits: 512 MiB of memory, 5 s of CPU, 10 s of wall clock, 64 KiB of output, each named when it stops the run | T-SB-16 | a run that ends inside the limits with a wrong value |
+| processes: creating a process or a thread, or raising its own limit, fails | T-SB-17 | the same kernel, shared with the main program |
+| user rights: 0 capabilities, and no new user namespace | T-SB-18 | a fault in the kernel itself |
+| clean end: after Ctrl+C or `kill -9` of the main program, 0 sandbox processes are left after 2 s | T-SB-19 | a process outside the sandbox group |
+
+## What no barrier holds
+
+- The same kernel: the program shares the kernel of the server, and there is no filter of system calls (seccomp).
+- `/usr` is readable: the program can read the installed programs and libraries.
+- A harmful instruction in the question: the question goes to the model as it was typed, and the model may follow it; the barriers above only limit what the code can reach.
+- A wrong answer that runs without error: the value is checked for its shape, not for being right.
+- The provider reads the question: the question, the column names, the code and the error type go to the model provider.
+- Up to 16 bits per correction chosen by the code: when a run fails, the name of the error and its line go back to the model, so code that fails on purpose can pass a little of what it read.
+
 Resumo em português: oito camadas, uma tem, seis são parciais e uma não tem. A página diz o que cada arquivo mostra e em que condição; não afirma proteção.

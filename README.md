@@ -107,6 +107,39 @@ With `--base` pointing at a folder that lacks the data, every command exits with
 
 `ingerir` reads each PDF in a child process with limits on memory, CPU, wall clock, file writes and output, and with only `LANG` in its environment. If the child stops at a limit, crashes or returns output of the wrong shape, `ingerir` exits with code 2, prints `erro: <file>: leitor parou (<reason>)` and writes no file. What the child limits and what it still has: [docs/isolation.md](docs/isolation.md).
 
+## The data agent
+
+`perguntar` answers one question about two data files, the fictitious spend ledger and the fictitious daily readings of this repository, by asking a model for a short Python program and running it in a sandbox (a closed place on the server where the program has no network, no files of the user, no key and fixed limits). Only a checked value reaches the screen, with the code that computed it. With no `--modelo`, it uses a fake model that costs nothing and opens no connection:
+
+```sh
+.venv/bin/python -I lab.py perguntar "Quanto foi gasto no total?"
+```
+
+```text
+DADOS FICTÍCIOS
+pergunta: Quanto foi gasto no total?
+resposta: 0.039
+modelo falso: 0 chamadas, US$ 0
+tentativas: 1 de 3
+código que calculou a resposta (rodou no sandbox: sem rede, sem chave, sem arquivo do usuário):
+...
+```
+
+`comparar-modelos --ensaio --saida <folder>` runs the 20-question comparison of the 5 models with fake senders and fictitious prices: it opens no connection, spends nothing, prints `ENSAIO: nenhum modelo real` first and writes `comparacao.md` in the folder. A run with real models needs `--rodada fumaca|completa`, `--livro` and `--precos`, and spends money; it is not part of this repository's tests.
+
+```sh
+.venv/bin/python -I lab.py comparar-modelos --ensaio --saida /tmp/ensaio
+```
+
+| module | what it does | test |
+|---|---|---|
+| [sandbox_codigo.py](sandbox_codigo.py) | runs the program inside `bwrap` with one fixed command line and limits | [tests/test_sb_s2.py](tests/test_sb_s2.py) |
+| [agente_dados.py](agente_dados.py) | the `perguntar` command: question, code, run, checked value, up to 3 attempts | [tests/test_sb_s1.py](tests/test_sb_s1.py) |
+| [modelos_agente.py](modelos_agente.py) | the fake model and the 5 real models, each send reserved in the spend ledger | [tests/test_sb_s3.py](tests/test_sb_s3.py) |
+| [comparar_modelos.py](comparar_modelos.py) | the `comparar-modelos` command: 20 questions, grading, order, daily limit and the rehearsal | [tests/test_sb_s4.py](tests/test_sb_s4.py) |
+
+Where `bwrap` does not work, both commands exit with code 6 before a model is asked, and the barrier tests are skipped with the reason. When no attempt gives a valid answer, `perguntar` exits with code 7. Ctrl+C during a run exits with code 130. What each barrier holds, with its test, and what none holds: [threat-model.md](threat-model.md#the-data-agent). Why `bwrap` and not a hosted service: [docs/decisions/0009-bubblewrap-for-model-written-code.md](docs/decisions/0009-bubblewrap-for-model-written-code.md).
+
 ## API contract
 
 Only the commands that call the API need it: `fumaca-api`, `indexar-api`, `chunk-llm`, `avaliar-r2 --braco emb:...|rr:...|llm:...`, `final-r2` (API arms only), `lat-s1` to `lat-s5`, `avaliar-lat` and `final-lat`. `estimar --slice S3|S4|S5|S6` prints the estimate per arm and calls nothing.
@@ -217,6 +250,8 @@ Each paid command reads its price file (`precos-r2.json`, or `precos-lat.json` f
 
 Only page text that meets all 3 conditions is sent: the license `CC-BY-4.0`, `api` in the 8th column of the document's line in `corpus-rpg/ATRIBUICAO.md` (a line with 7 columns counts as `local`), and the document id in `API_PERMITIDOS` of `api_braco.py`. Any other text makes `api_braco.py` exit with code 2 before the call. The questions of the lab and the fixed instructions in the code are the only other text sent. A page with fewer than 20 characters, not counting spaces, is not indexed.
 
+The data agent sends no document text. With a real model, `perguntar` and `comparar-modelos` send to the model provider the question, the names of the columns of the two data files, which are in the fixed instructions, and, for a correction, the last code and the error type with its line. The values in the data files stay on the machine.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -226,7 +261,8 @@ Only page text that meets all 3 conditions is sent: the license `CC-BY-4.0`, `ap
 | 3 | RAM ceiling |
 | 4 | spend ceiling, price not read today, missing or corrupt spend ledger, estimator below the real cost |
 | 5 | the API failed (after 3 attempts) |
-| 6 | `portao` failed the arm (`hi` < 0) |
+| 6 | `portao` failed the arm (`hi` < 0); for `perguntar` and `comparar-modelos`, the sandbox is not available (`bwrap` missing or not working) |
+| 7 | `perguntar`: no valid answer after the attempts |
 
 ## Glossary
 

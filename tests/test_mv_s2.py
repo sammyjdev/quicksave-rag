@@ -162,16 +162,16 @@ class TestTabela(unittest.TestCase):
     def setUp(self):
         self.texto = (RAIZ / "README.md").read_text(encoding="utf-8")
 
-    def test_MV35_AC38_tabela_tem_os_6_codigos(self):
-        """T-MV-35: README.md holds one table of exit codes whose codes are exactly {0, 2, 3, 4, 5, 6}"""
-        self.assertEqual(tabela_codigos(self.texto), {0, 2, 3, 4, 5, 6})
+    def test_MV35_AC38_tabela_tem_os_7_codigos(self):
+        """T-MV-35: README.md holds one table of exit codes whose codes are exactly {0, 2, 3, 4, 5, 6, 7}"""
+        self.assertEqual(tabela_codigos(self.texto), {0, 2, 3, 4, 5, 6, 7})
 
-    def test_MV36_AC38_codigo_6_fora_ou_7_dentro_falha(self):
-        """T-MV-36: code 6 out of the table -> the comparison fails; a code 7 in the table -> it fails"""
+    def test_MV36_AC38_codigo_6_fora_ou_8_dentro_falha(self):
+        """T-MV-36: code 6 out of the table -> the comparison fails; a code 8 in the table -> it fails"""
         sem6 = re.sub(r"^\| 6 \|.*\n", "", self.texto, flags=re.M)
-        com7 = self.texto.replace("\n| 6 |", "\n| 7 | teste |\n| 6 |", 1)
-        self.assertNotEqual(tabela_codigos(sem6), {0, 2, 3, 4, 5, 6})
-        self.assertNotEqual(tabela_codigos(com7), {0, 2, 3, 4, 5, 6})
+        com8 = self.texto.replace("\n| 6 |", "\n| 8 | teste |\n| 6 |", 1)
+        self.assertNotEqual(tabela_codigos(sem6), {0, 2, 3, 4, 5, 6, 7})
+        self.assertNotEqual(tabela_codigos(com8), {0, 2, 3, 4, 5, 6, 7})
 
 
 if __name__ == "__main__":
