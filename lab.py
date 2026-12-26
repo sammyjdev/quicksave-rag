@@ -44,6 +44,9 @@ def main(argv, base=None):
     if argv[:1] == ["perguntar"]:  # the data agent: the code it gets runs only in the sandbox; no --base
         import agente_dados
         return agente_dados.main(argv[1:], sys.stdout, sys.stderr)
+    if argv[:1] == ["comparar-modelos"]:  # the 5 models on 20 questions; --ensaio uses fake senders; no --base
+        import comparar_modelos
+        return comparar_modelos.main(argv[1:], sys.stdout, sys.stderr)
     argv, pasta, pediu = _tirar_base(argv)
     if pediu:
         if pasta is None or not Path(pasta).is_dir():
@@ -188,7 +191,7 @@ def main(argv, base=None):
                 raise perguntas.PerguntasError("uso: lab.py ganho <braço a> <braço b> [--split dev]")
             print(avaliacao.ganho(ev, argv[1], argv[2], _opcao(argv, "--split")))
         else:
-            print("uso: lab.py perguntar|relatorio-gasto|relatorio-operacao|ingerir|amostra|sortear|conferir-perguntas|amostra-revisor|sortear-r2|conferir-r2|amostra-revisor-r2|avaliar-r2|fumaca-api|indexar-api|chunk-llm|escolher-r2|final-r2|lat-s1|lat-s2|lat-s3|lat-s4|lat-s5|avaliar-lat|escolher-lat|final-lat|indexar|avaliar|ganho|responder|escolher|final|estimar|registrar|conferir-registro|portao|reproduzir-dev", file=sys.stderr)
+            print("uso: lab.py perguntar|comparar-modelos|relatorio-gasto|relatorio-operacao|ingerir|amostra|sortear|conferir-perguntas|amostra-revisor|sortear-r2|conferir-r2|amostra-revisor-r2|avaliar-r2|fumaca-api|indexar-api|chunk-llm|escolher-r2|final-r2|lat-s1|lat-s2|lat-s3|lat-s4|lat-s5|avaliar-lat|escolher-lat|final-lat|indexar|avaliar|ganho|responder|escolher|final|estimar|registrar|conferir-registro|portao|reproduzir-dev", file=sys.stderr)
             return 2
     except gasto.GastoError as e:
         print(f"erro: {e}", file=sys.stderr)

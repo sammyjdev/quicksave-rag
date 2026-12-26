@@ -33,6 +33,7 @@ Every call that costs money goes through the spend guard before it reaches the n
 | `avaliacao.py` | `indexar` and `avaliar` on the development split | tests/test_s4_vetor.py |
 | `busca.py` | passage cutting (page, fixed, section), keyword search and per-page metrics | tests/test_s3_busca.py |
 | `chunker.py` | passage cutting by a language model through the API, and its hybrid arms | tests/test_r2_s4.py |
+| `comparar_modelos.py` | the 20-question comparison: 1 model at a time from the lowest worst price, `gpt-oss` last with 60 s between sends and its daily limit read from the ledger, each answer graded right or wrong, results 1 line per question, `comparacao.md` with the winner; `--ensaio` runs it with 5 fake senders | tests/test_sb_s4.py |
 | `embed.py` | local embedding, only with listed models whose weights match a checksum | tests/test_s4_vetor.py |
 | `escolha.py` | choice of the round 1 configuration on the development split | tests/test_s5_resposta.py |
 | `escolha_lat.py` | choice rules of the latency round | tests/test_lat_s5.py |
@@ -51,7 +52,7 @@ Every call that costs money goes through the spend guard before it reaches the n
 | `metas_arquivo.py` | reads one section of `metas.json` | tests/test_mv_s1.py |
 | `metas_lat.py` | targets and limits of the latency round | tests/test_lat_s1.py |
 | `metas_r2.py` | targets and spend limits of round 2 | tests/test_r2_s1.py |
-| `modelos_agente.py` | the models the data agent can ask for code: the fake model that costs nothing and 5 real models, each send reserved in the ledger under a US$ 0.80 ceiling, the key read from a file only at send time | tests/test_sb_s1.py, tests/test_sb_s3.py |
+| `modelos_agente.py` | the models the data agent can ask for code: the fake model that costs nothing and 5 real models, each send reserved in the ledger under a US$ 0.80 ceiling, the key read from a file only at send time | tests/test_sb_s1.py, tests/test_sb_s3.py, tests/test_sb_s4.py |
 | `operacao.py` | daily server readings: counts the days outside each fixed rule; writes nothing, sends nothing | tests/test_ao_s4.py |
 | `perguntas.py` | page draw, question check, gold pages and reviewer sample | tests/test_s2_perguntas.py |
 | `portao.py` | gate: a development arm against the last accepted one, on the same questions | tests/test_s1_ingestao.py |

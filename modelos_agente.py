@@ -351,7 +351,9 @@ class ModeloReal:
             import time
             esperar = time.sleep
         self.esperar = esperar
+        self.antes = None  # called with the send's estimated tokens before each reservation; may wait or raise
         self.envios, self.chamadas, self.usd = 0, 0, 0.0
+        self.usos = []  # the provider's counts of each answered send (a field it did not send stays None)
 
     def _cabecalhos(self, cab):
         k = self.chave()
@@ -371,12 +373,15 @@ class ModeloReal:
         for passo in (0, 1):
             if passo and not self.orc.cabe(pior):
                 raise SemProvedor(f"{self.apelido}: reenvio não cabe no teto")
+            if self.antes:
+                self.antes(tok + SAIDA_TOKENS)
             cid = self.guarda.reservar_agente(self.mid, tok, SAIDA_TOKENS)
             self.envios += 1
             self.chamadas += 1
             status, resp = self.envio(url, self._cabecalhos(cab), corpo, TIMEOUT_S)
             if status == 200:
                 uso = ler_uso(self.apelido, resp)
+                self.usos.append(uso)
                 if uso["entrada"] is None or uso["saida"] is None:
                     self.usd += self.guarda.fechar(cid, None)
                 else:
