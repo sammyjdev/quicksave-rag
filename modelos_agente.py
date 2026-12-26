@@ -13,6 +13,7 @@ TETO_USD = 0.80  # ledger + worst case of the remaining work
 TEXTO_MAX_BYTES = 10000  # prefix + variable text of one request
 CODIGO_MAX_BYTES = 3000  # a longer code block is a failed attempt
 SAIDA_TOKENS = 2000
+CORTE = ("length", "max_tokens")  # stop reasons of an answer cut by the output limit
 TIMEOUT_S = 60
 ESPERA_429_S, ESPERA_5XX_S = 60, 2
 
@@ -191,39 +192,73 @@ def texto_variavel(pergunta, tentativa=1, correcao=None):
     return s
 
 
-def pedido(apelido, variavel):
-    """(url, headers without the key, body bytes) for this model."""
+def pedido(apelido, variavel, esforco="low", limite=SAIDA_TOKENS):
+    """(url, headers without the key, body bytes) for this model; the effort goes in the provider's own field."""
     mid, url, tipo = MODELOS[apelido]
     cab = {"Content-Type": "application/json"}
     if tipo == "anthropic":
         cab["anthropic-version"] = "2023-06-01"
-        d = {"model": mid, "max_tokens": SAIDA_TOKENS, "output_config": {"effort": "low"},
+        d = {"model": mid, "max_tokens": limite, "output_config": {"effort": esforco},
              "system": [{"type": "text", "text": PREFIXO, "cache_control": {"type": "ephemeral"}}],
              "messages": [{"role": "user", "content": variavel}]}
     else:
-        d = {"model": mid, "max_tokens": SAIDA_TOKENS}
+        d = {"model": mid, "max_tokens": limite}
         if tipo == "openrouter":
-            d["reasoning"] = {"effort": "low"}
+            d["reasoning"] = {"effort": esforco}
             d["provider"] = {"order": ["openai"], "allow_fallbacks": False, "require_parameters": True}
         else:
-            d["reasoning_effort"] = "low"
+            d["reasoning_effort"] = esforco
         d["messages"] = [{"role": "system", "content": PREFIXO}, {"role": "user", "content": variavel}]
     return url, cab, json.dumps(d, ensure_ascii=False).encode("utf-8")
 
 
-def ler_uso(apelido, resp):
-    """{"entrada", "cache_lido", "cache_gravado", "saida"}; a field the provider did not send is None, never 0."""
-    u = (resp or {}).get("usage") or {}
+def _num(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
 
-    def num(v):
-        return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
+
+def ler_uso(apelido, resp):
+    """{"entrada", "cache_lido", "cache_gravado", "saida"}; a field the provider did not send is None, never 0.
+    With `total_tokens`, the billed output is the higher of the reported output and the total minus the input."""
+    u = (resp or {}).get("usage") or {}
+    num = _num
     if MODELOS[apelido][2] == "anthropic":
         sem, lido, grav = num(u.get("input_tokens")), num(u.get("cache_read_input_tokens")), num(u.get("cache_creation_input_tokens"))
         entrada = None if sem is None else sem + (lido or 0) + (grav or 0)
         return {"entrada": entrada, "cache_lido": lido, "cache_gravado": grav, "saida": num(u.get("output_tokens"))}
     det = u.get("prompt_tokens_details") or {}
-    return {"entrada": num(u.get("prompt_tokens")), "cache_lido": num(det.get("cached_tokens")),
-            "cache_gravado": num(det.get("cache_write_tokens")), "saida": num(u.get("completion_tokens"))}
+    entrada, saida, total = num(u.get("prompt_tokens")), num(u.get("completion_tokens")), num(u.get("total_tokens"))
+    if None not in (entrada, saida, total):
+        saida = max(saida, total - entrada)
+    return {"entrada": entrada, "cache_lido": num(det.get("cached_tokens")),
+            "cache_gravado": num(det.get("cache_write_tokens")), "saida": saida}
+
+
+def ler_medidas(apelido, resp):
+    """{"raciocinio", "origem_raciocinio", "parada", "bytes_visiveis"}. The reasoning count is the provider's field
+    (`informado`) when it is an integer from 0 to the billed output; for the gemini with no field, the total minus input
+    and output when above 0 (`calculado`); anything else is None. The reasoning text is never read."""
+    r = resp if isinstance(resp, dict) else {}
+    u = r.get("usage") if isinstance(r.get("usage"), dict) else {}
+    cobrada = ler_uso(apelido, r)["saida"]
+    anth = MODELOS[apelido][2] == "anthropic"
+    det = u.get("output_tokens_details" if anth else "completion_tokens_details")
+    campo = "thinking_tokens" if anth else "reasoning_tokens"
+    n, origem = None, None
+    if isinstance(det, dict) and campo in det:
+        v = _num(det[campo])
+        if v is not None and cobrada is not None and v <= cobrada:
+            n, origem = v, "informado"
+    elif apelido == "gemini":
+        e, s, t = _num(u.get("prompt_tokens")), _num(u.get("completion_tokens")), _num(u.get("total_tokens"))
+        if None not in (e, s, t) and t > e + s:
+            n, origem = t - e - s, "calculado"
+    try:
+        parada = r["stop_reason"] if anth else r["choices"][0]["finish_reason"]
+    except (KeyError, IndexError, TypeError):
+        parada = None
+    parada = parada[:40] if isinstance(parada, str) else None
+    return {"raciocinio": n, "origem_raciocinio": origem, "parada": parada,
+            "bytes_visiveis": len(ler_texto(apelido, r).encode("utf-8"))}
 
 
 def ler_texto(apelido, resp):
@@ -239,10 +274,10 @@ def mostrar_tokens(n):
     return "não informado" if n is None else str(n)
 
 
-def pior_envio(guarda, apelido):
-    """US$ of the largest send: 5,000 input tokens at the higher of input and cache write, 2,000 output."""
+def pior_envio(guarda, apelido, limite=SAIDA_TOKENS):
+    """US$ of the largest send: 5,000 input tokens at the higher of input and cache write, `limite` output (2,000)."""
     p = guarda.precos.preco_cache(MODELOS[apelido][0])
-    return gasto.usd(math.ceil(TEXTO_MAX_BYTES / 2), max(p["entrada"], p["gravado"]), SAIDA_TOKENS, p["saida"])
+    return gasto.usd(math.ceil(TEXTO_MAX_BYTES / 2), max(p["entrada"], p["gravado"]), limite, p["saida"])
 
 
 class Orcamento:
@@ -368,18 +403,20 @@ class ModeloReal:
 
     real = True
 
-    def __init__(self, apelido, guarda, orcamento, chave, envio, esperar=None):
+    def __init__(self, apelido, guarda, orcamento, chave, envio, esperar=None, esforco="low", limite=SAIDA_TOKENS,
+                 relogio=None):
         if apelido not in MODELOS:
             raise ModeloError(f"--modelo: apelido desconhecido: {apelido}")
         self.apelido, self.guarda, self.orc, self.chave, self.envio = apelido, guarda, orcamento, chave, envio
         self.mid, self.tipo = MODELOS[apelido][0], MODELOS[apelido][2]
-        if esperar is None:
-            import time
-            esperar = time.sleep
-        self.esperar = esperar
+        import time
+        self.esperar = time.sleep if esperar is None else esperar
+        self.relogio = time.monotonic if relogio is None else relogio
+        self.esforco, self.limite = esforco, limite
         self.antes = None  # called with the send's estimated tokens before each reservation; may wait or raise
         self.envios, self.chamadas, self.usd = 0, 0, 0.0
         self.usos = []  # the provider's counts of each answered send (a field it did not send stays None)
+        self.medidas = []  # per answered send: reasoning count and origin, stop reason, visible bytes, seconds, US$
 
     def _cabecalhos(self, cab):
         k = self.chave()
@@ -392,26 +429,30 @@ class ModeloReal:
         n = len((PREFIXO + variavel).encode("utf-8"))
         if n > TEXTO_MAX_BYTES:
             raise gasto.GastoError(f"pedido com {n} bytes, acima de {TEXTO_MAX_BYTES}")
-        url, cab, corpo = pedido(self.apelido, variavel)
+        url, cab, corpo = pedido(self.apelido, variavel, self.esforco, self.limite)
         tok = math.ceil(n / 2)
-        pior = pior_envio(self.guarda, self.apelido)
+        pior = pior_envio(self.guarda, self.apelido, self.limite)
         self.orc.usar(pior)  # this send was in the worst case; it now counts in the ledger
         for passo in (0, 1):
             if passo and not self.orc.cabe(pior):
                 raise SemProvedor(f"{self.apelido}: reenvio não cabe no teto")
             if self.antes:
-                self.antes(tok + SAIDA_TOKENS)
-            cid = self.guarda.reservar_agente(self.mid, tok, SAIDA_TOKENS)
+                self.antes(tok + self.limite)
+            cid = self.guarda.reservar_agente(self.mid, tok, self.limite)
             self.envios += 1
             self.chamadas += 1
+            t0 = self.relogio()
             status, resp = self.envio(url, self._cabecalhos(cab), corpo, TIMEOUT_S)
+            segundos = self.relogio() - t0
             if status == 200:
                 uso = ler_uso(self.apelido, resp)
                 self.usos.append(uso)
                 if uso["entrada"] is None or uso["saida"] is None:
-                    self.usd += self.guarda.fechar(cid, None)
+                    valor = self.guarda.fechar(cid, None)
                 else:
-                    self.usd += self.guarda.fechar_cache(cid, **uso)
+                    valor = self.guarda.fechar_cache(cid, **uso)
+                self.usd += valor
+                self.medidas.append({**ler_medidas(self.apelido, resp), "segundos_envio": round(segundos, 3), "usd_envio": valor})
                 return ler_texto(self.apelido, resp)
             est = self.guarda.abertas[cid]["usd_est"]
             self.guarda.falhar(cid)
