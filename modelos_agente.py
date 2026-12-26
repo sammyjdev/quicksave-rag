@@ -179,10 +179,13 @@ def texto_variavel(pergunta, tentativa=1, correcao=None):
     if correcao:
         s += f"\nTentativa {tentativa} de 3. A tentativa anterior falhou.\n"
         codigo = correcao.get("codigo")
+        enviadas = 0  # the line goes back only inside the code sent, so the channel stays under 16 bits
         if codigo and len(codigo.encode("utf-8")) <= CODIGO_MAX_BYTES:
-            s += "Código anterior:\n```python\n" + codigo.rstrip("\n") + "\n```\n"
+            corpo = codigo.rstrip("\n")
+            s += "Código anterior:\n```python\n" + corpo + "\n```\n"
+            enviadas = corpo.count("\n") + 1
         linha = correcao.get("linha")
-        onde = f" na linha {linha}" if isinstance(linha, int) and not isinstance(linha, bool) and 0 < linha <= 65535 else ""
+        onde = f" na linha {linha}" if isinstance(linha, int) and not isinstance(linha, bool) and 0 < linha <= enviadas else ""
         s += f"Erro: {erro_para_modelo(correcao.get('erro'))}{onde}\n"
         s += "Responda de novo com 1 bloco de código corrigido.\n"
     return s
@@ -327,7 +330,13 @@ def chaves(apelidos, pedir=False):
     if pedir:
         if not _terminal():
             raise ModeloError("--pedir-chaves precisa de um terminal")
-        return {ap: Chave(_oculto(f"chave de {ap} (não aparece na tela): ").strip()) for ap in apelidos}
+        lidas = {}
+        for ap in apelidos:
+            valor = _oculto(f"chave de {ap} (não aparece na tela): ").strip()
+            if not valor:
+                raise ModeloError(f"chave de {ap} vazia")
+            lidas[ap] = Chave(valor)
+        return lidas
     return {ap: ChaveArquivo(variavel_chave(ap)) for ap in apelidos}
 
 

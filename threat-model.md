@@ -43,6 +43,6 @@ That holds for the whole search lab: the commands that read PDFs, build indexes,
 - A harmful instruction in the question: the question goes to the model as it was typed, and the model may follow it; the barriers above only limit what the code can reach.
 - A wrong answer that runs without error: the value is checked for its shape, not for being right.
 - The provider reads the question: the question, the column names, the code and the error type go to the model provider.
-- Up to 16 bits per correction chosen by the code: when a run fails, the name of the error and its line go back to the model, so code that fails on purpose can pass a little of what it read.
+- Up to 16 bits per correction chosen by the code: when a run fails, the name of the error and its line go back to the model, so code that fails on purpose can pass a little of what it read. The line is sent only when it falls inside the code sent, of up to 3,000 bytes: 17 names times at most 3,001 lines stays under 16 bits.
 
 Resumo em português: oito camadas, uma tem, seis são parciais e uma não tem. A página diz o que cada arquivo mostra e em que condição; não afirma proteção.

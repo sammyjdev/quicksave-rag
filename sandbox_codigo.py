@@ -187,7 +187,10 @@ def _simples(v):
     if isinstance(v, bool):
         return False
     if isinstance(v, (int, float)):
-        return math.isfinite(v)
+        try:
+            return math.isfinite(v)
+        except OverflowError:  # an integer too large for a float is not a finite number here
+            return False
     return isinstance(v, str) and len(v) <= TEXTO_MAX
 
 

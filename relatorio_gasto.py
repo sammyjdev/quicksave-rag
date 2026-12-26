@@ -167,7 +167,7 @@ def main(argv, out, err):
         return 2
     try:
         saida = texto(resumir(linhas), p.name, sha, perguntas, marcas == {True})
-    except (TypeError, ValueError, AttributeError, KeyError):
+    except (TypeError, ValueError, AttributeError, KeyError, gasto.GastoError):
         print("erro: livro de gasto ausente ou corrompido", file=err)
         return 4
     out.write(saida)

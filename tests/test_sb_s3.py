@@ -1,5 +1,5 @@
 """Data agent, third slice: the 5 models, the correction, the cache count and the spending stop, with a fake sender (no paid call, no network)."""
-import contextlib, hashlib, importlib.util, io, json, math, os, re, subprocess, sys, tempfile, threading, unittest, uuid
+import contextlib, hashlib, importlib.util, io, json, math, os, re, sys, tempfile, threading, unittest, uuid
 from pathlib import Path
 from unittest import mock
 import agente_dados, api_braco, gasto, modelos_agente, relatorio_gasto, sandbox_codigo
@@ -104,7 +104,7 @@ class TestCorrecao(Base):
         v = M.texto_variavel(TOTAL, 2, {"codigo": "x = 1\n", "erro": "KeyError: 'US$ 0.5 da linha c0004'", "linha": 7})
         self.assertIn("Error", v)
         self.assertNotIn("US$ 0.5", v)
-        v = M.texto_variavel(TOTAL, 2, {"codigo": "x = 1\n", "erro": "KeyError", "linha": 7})
+        v = M.texto_variavel(TOTAL, 2, {"codigo": "x = 1\n" * 7, "erro": "KeyError", "linha": 7})
         self.assertIn("Erro: KeyError na linha 7", v)
         self.assertIn("x = 1", v)
         self.assertEqual(M.texto_variavel(TOTAL, 2, {"codigo": "x", "erro": "KeyError", "linha": 70000}).count("70000"), 0)  # more than 16 bits: no line
@@ -365,7 +365,9 @@ class TestCache(Base):
 
     def test_SB34_sem_cache_o_livro_e_o_relatorio_ficam_iguais_byte_a_byte(self):
         """T-SB-34: a call closed without cache through the existing paths leaves the ledger line and the `relatorio-gasto` output byte for byte as before; with cache the report adds 1 line"""
-        base = subprocess.run(["git", "-C", str(RAIZ), "show", "0d24f99:relatorio_gasto.py"], capture_output=True, text=True, check=True).stdout
+        copia = RAIZ / "tests" / "dados" / "relatorio_gasto_0d24f99.txt"  # the report as it was at 0d24f99, so no git history is needed
+        self.assertEqual(hashlib.sha256(copia.read_bytes()).hexdigest(), "2455a1f7692a26915e782c84756b99adf556c36f3afc15aa494290e6cb08b321")
+        base = copia.read_text(encoding="utf-8")
         arq_base = self.dir / "relatorio_base.py"
         arq_base.write_text(base, encoding="utf-8")
         spec = importlib.util.spec_from_file_location("relatorio_base", arq_base)

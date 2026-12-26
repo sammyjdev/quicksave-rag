@@ -9,6 +9,20 @@ class GastoError(Exception):
     codigo = 4
 
 
+def _usd_do_livro(linha, campo):
+    """A US$ value read back from the ledger: a finite number of at least 0, else the ledger is corrupt."""
+    v = linha.get(campo, 0.0)
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise GastoError(f"livro de gasto corrompido: {campo} não é número")
+    try:
+        ok = math.isfinite(v) and v >= 0
+    except OverflowError:
+        ok = False
+    if not ok:
+        raise GastoError(f"livro de gasto corrompido: {campo} inválido")
+    return v
+
+
 def hoje_sp():
     from zoneinfo import ZoneInfo
     return datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat()
@@ -141,9 +155,9 @@ class Livro:
         total = 0.0
         for l in ultimo.values():
             if l["estado"] == "fechada":
-                total += l.get("usd_real", 0.0)
+                total += _usd_do_livro(l, "usd_real")
             elif l["estado"] in ("falhou", "reservada"):
-                total += l.get("usd_est", 0.0)
+                total += _usd_do_livro(l, "usd_est")
         return total
 
     def gasto(self):
