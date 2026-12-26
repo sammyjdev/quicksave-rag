@@ -27,6 +27,7 @@ Every call that costs money goes through the spend guard before it reaches the n
 
 | module | what it does | test that covers it |
 |---|---|---|
+| `agente_dados.py` | data agent: one question, code from a model, run in the sandbox, a checked value on the screen | tests/test_sb_s1.py |
 | `api_braco.py` | API client: the only module that talks to the network; address and key come only from the environment | tests/test_cp_s3.py |
 | `api_r2.py` | round 2: API smoke test, indexing through the API with a cache, and the embedding arms | tests/test_r2_s3.py |
 | `avaliacao.py` | `indexar` and `avaliar` on the development split | tests/test_s4_vetor.py |
@@ -50,6 +51,7 @@ Every call that costs money goes through the spend guard before it reaches the n
 | `metas_arquivo.py` | reads one section of `metas.json` | tests/test_mv_s1.py |
 | `metas_lat.py` | targets and limits of the latency round | tests/test_lat_s1.py |
 | `metas_r2.py` | targets and spend limits of round 2 | tests/test_r2_s1.py |
+| `modelos_agente.py` | the models the data agent can ask for code, starting with the fake model that costs nothing | tests/test_sb_s1.py |
 | `operacao.py` | daily server readings: counts the days outside each fixed rule; writes nothing, sends nothing | tests/test_ao_s4.py |
 | `perguntas.py` | page draw, question check, gold pages and reviewer sample | tests/test_s2_perguntas.py |
 | `portao.py` | gate: a development arm against the last accepted one, on the same questions | tests/test_s1_ingestao.py |
@@ -64,6 +66,7 @@ Every call that costs money goes through the spend guard before it reaches the n
 | `rodada2.py` | round 2: new Portuguese questions, reviewer sample and baseline | tests/test_r2_s3.py |
 | `rodada_lat.py` | latency round: timing per stage, arms, cache and reports | tests/test_lat_s2.py |
 | `s5.py` | round 1: reranker, cited answers, choice and final | tests/test_r2_s1.py |
+| `sandbox_codigo.py` | runs the code a model wrote inside `bwrap`: no network, no user files, no keys, with limits | tests/test_sb_s1.py |
 | `stats.py` | Wilson 95% interval | tests/test_s2_perguntas.py |
 | `texto_lat.py` | text of each rerank candidate: whole page or a cut | tests/test_lat_s2.py |
 
