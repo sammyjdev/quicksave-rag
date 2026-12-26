@@ -231,7 +231,8 @@ def montar_modelos(guarda, orc, chaves, envios, relogio=None, esperar=None, agor
 
 # --- the round ----------------------------------------------------------------------------------------------------
 def feitos(caminho, esforco=False):
-    """The (nickname, question id) already concluded in a results file; with `esforco`, (nickname, effort, id)."""
+    """The (nickname, question id) already concluded in a results file; with `esforco`, (nickname, effort, id), counting
+    also a question already paid for when a spending error stopped the round (`pago`), so it is never sent again."""
     p = Path(caminho)
     if not p.exists():
         return set()
@@ -239,7 +240,7 @@ def feitos(caminho, esforco=False):
     for t in p.read_text(encoding="utf-8").splitlines():
         if t.strip():
             l = json.loads(t)
-            if l.get("concluida"):
+            if l.get("concluida") or (esforco and l.get("pago")):
                 out.add((l["modelo"], l.get("esforco"), l["id"]) if esforco else (l["modelo"], l["id"]))
     return out
 
@@ -382,6 +383,12 @@ class RodadaEsforco(Rodada):
                                            tentativas=TENTATIVAS_ESFORCO, cortar=True)
             except gasto.GastoError as x:
                 self.parada = f"{ap} {e}: {x}"
+                if modelo.envios > antes[0]:  # already paid: its line keeps `--continuar` from sending it again
+                    self._gravar({"modelo": ap, "esforco": e, "id": q["id"], "concluida": False, "estado": "parado", "pago": True,
+                                  "valor": None, "tentativas": None, "primeira": False, "envios": modelo.envios - antes[0],
+                                  **_contas(modelo.usos[antes[2]:]), "usd": modelo.usd - antes[1],
+                                  **{k: None for k in ("raciocinio", "origem_raciocinio", "parada", "bytes_visiveis", "segundos_envio")},
+                                  "cortada": False, "vazia": False, "segundos": round(self.relogio() - t0, 3)})
                 return 4
             except LimiteDia as x:
                 parados.add(ap)
@@ -554,7 +561,9 @@ def comparacao_esforco(linhas, perguntas, rodada="completa", ids=None, sha_pergu
             com = [l for l in ls if l.get("raciocinio") is not None]
             if com:
                 inf = sum(l.get("origem_raciocinio") == "informado" for l in com)
-                rac = f"{sum(l['raciocinio'] for l in com)} ({inf} informado, {sum(l.get('origem_raciocinio') == 'calculado' for l in com)} calculado)"
+                sem = sum(bool(l.get("concluida")) and l.get("raciocinio") is None for l in ls)
+                rac = (f"{sum(l['raciocinio'] for l in com)} ({inf} informado, {sum(l.get('origem_raciocinio') == 'calculado' for l in com)} calculado"
+                       + (f", {sem} não informado)" if sem else ")"))
             else:
                 rac = "não informado"
             den = sum(l["saida"] for l in com if l.get("saida") is not None)
@@ -594,8 +603,8 @@ def comparacao_esforco(linhas, perguntas, rodada="completa", ids=None, sha_pergu
         s.append(f"| {ap} | {len(pares)} de {total} | " + " | ".join(cel) + f" | {g} e {p} | {g2} e {p2} |")
         partes, respeitado = [], False
         for campo, nome, verbo in (("saida", "saída cobrada", "gastou"), ("usd", "US$", "gastou"), ("segundos_envio", "tempo", "demorou")):
-            r = med[campo] or {"mais": 0, "menos": 0}
-            f, para_mais = _frase(r["mais"], r["menos"], verbo)
+            r = med[campo]
+            f, para_mais = _frase(r["mais"], r["menos"], verbo) if r is not None else ("não informado", False)
             if campo == "saida":
                 respeitado = para_mais
             partes.append(f"{nome}: {f}")

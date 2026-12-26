@@ -447,10 +447,19 @@ class ModeloReal:
             if status == 200:
                 uso = ler_uso(self.apelido, resp)
                 self.usos.append(uso)
-                if uso["entrada"] is None or uso["saida"] is None:
-                    valor = self.guarda.fechar(cid, None)
-                else:
-                    valor = self.guarda.fechar_cache(cid, **uso)
+                est = self.guarda.abertas[cid]["usd_est"]
+                try:
+                    if uso["entrada"] is None or uso["saida"] is None:
+                        valor = self.guarda.fechar(cid, None)
+                    else:
+                        valor = self.guarda.fechar_cache(cid, **uso)
+                except OverflowError:
+                    # a count too large for a float: the ledger keeps the reservation, which counts its worst case
+                    self.usd += est
+                    raise gasto.GastoError(f"{self.apelido}: contagem do provedor grande demais; o envio conta no pior caso reservado")
+                except gasto.GastoError:
+                    self.usd += est  # the send was paid: it counts here at its reserved worst case, never as zero
+                    raise
                 self.usd += valor
                 self.medidas.append({**ler_medidas(self.apelido, resp), "segundos_envio": round(segundos, 3), "usd_envio": valor})
                 return ler_texto(self.apelido, resp)
