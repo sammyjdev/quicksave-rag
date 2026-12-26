@@ -17,9 +17,13 @@ DIA_TOKENS, DIA_ENVIOS = 200000, 100  # its limit in 24 h, counted in the ledger
 SEM_PROVEDOR_SEGUIDAS = 3
 FMT_T = "%Y-%m-%dT%H:%M:%SZ"
 USO = ("uso: lab.py comparar-modelos --ensaio --saida <pasta> | --rodada fumaca|completa --saida <pasta> "
-       "--livro <livro de gasto> --precos <preços lidos hoje> [--continuar] [--pedir-chaves]")
+       "--livro <livro de gasto> --precos <preços lidos hoje> [--continuar] [--pedir-chaves] [--comparar-esforco]")
 OPCOES = ("--rodada", "--saida", "--livro", "--precos")
-FLAGS = ("--ensaio", "--continuar", "--pedir-chaves")
+FLAGS = ("--ensaio", "--continuar", "--pedir-chaves", "--comparar-esforco")
+ESFORCOS = ("low", "medium")  # the effort comparison: each question once in each, per model
+LIMITE_ESFORCO = 4000  # output tokens per send in the effort comparison
+TENTATIVAS_ESFORCO = 1
+SEM_GABARITO = ("g10", "l07")  # questions whose expected answer is arguable
 
 rodar_codigo = sandbox_codigo.rodar  # looked up at run time
 
@@ -226,8 +230,8 @@ def montar_modelos(guarda, orc, chaves, envios, relogio=None, esperar=None, agor
 
 
 # --- the round ----------------------------------------------------------------------------------------------------
-def feitos(caminho):
-    """The (nickname, question id) already concluded in a results file."""
+def feitos(caminho, esforco=False):
+    """The (nickname, question id) already concluded in a results file; with `esforco`, (nickname, effort, id)."""
     p = Path(caminho)
     if not p.exists():
         return set()
@@ -236,7 +240,7 @@ def feitos(caminho):
         if t.strip():
             l = json.loads(t)
             if l.get("concluida"):
-                out.add((l["modelo"], l["id"]))
+                out.add((l["modelo"], l.get("esforco"), l["id"]) if esforco else (l["modelo"], l["id"]))
     return out
 
 
@@ -323,6 +327,108 @@ class Rodada:
         return rc
 
 
+# --- the effort comparison ----------------------------------------------------------------------------------------
+def ordem_esforco(perguntas, apelidos):
+    """[(nickname, effort, question)]: per model, an odd question starts in `low` and an even one in `medium`."""
+    out = []
+    for ap in apelidos:
+        for i, q in enumerate(perguntas):
+            for e in (ESFORCOS if i % 2 == 0 else ESFORCOS[::-1]):
+                out.append((ap, e, q))
+    return out
+
+
+def montar_modelos_esforco(guarda, orc, chaves, envios, relogio=None, esperar=None, agora=None):
+    """{(nickname, effort): ModeloReal} at 4,000 output tokens, in the comparison's order; the 2 efforts of a model share
+    its sender, and the last model's daily limit and 60 s interval count across both."""
+    relogio, esperar = relogio or _relogio, esperar or _esperar
+    agora = agora or (lambda: datetime.now(timezone.utc))
+    out = {}
+    for ap in ordem_modelos(guarda):
+        controle = Controle(guarda, ap, relogio, esperar, agora) if ap == ULTIMO else None
+        for e in ESFORCOS:
+            m = M.ModeloReal(ap, guarda, orc, chaves[ap], envios[ap], esperar=esperar, esforco=e, limite=LIMITE_ESFORCO,
+                             relogio=relogio)
+            m.antes = controle
+            out[(ap, e)] = m
+    return out
+
+
+class RodadaEsforco(Rodada):
+    """Each question once per model and effort, 1 attempt, a cut answer wrong at once; a send that costs more than the
+    worst case of 1 send stops the round (exit 4) before the next send."""
+
+    def __init__(self, perguntas, modelos, guarda, orc, resultados, gasto_bytes, operacao_bytes, rodar=None, relogio=None, feitos=None):
+        self.apelidos = list(dict.fromkeys(ap for ap, _ in modelos))
+        super().__init__(perguntas, {ap: None for ap in self.apelidos}, guarda, orc, resultados, gasto_bytes, operacao_bytes,
+                         rodar=rodar, relogio=relogio, feitos=feitos)
+        self.modelos = modelos
+        self.pior = {ap: M.pior_envio(guarda, ap, LIMITE_ESFORCO) for ap in self.apelidos}
+
+    def correr(self):
+        trios = [(ap, e, q) for ap, e, q in ordem_esforco(self.perguntas, self.apelidos) if (ap, e, q["id"]) not in self.feitos]
+        parados, seguidas, rc, motivos = set(), {}, 0, []
+        for i, (ap, e, q) in enumerate(trios):
+            if ap in parados:
+                continue
+            self.orc.pendente = TENTATIVAS_ESFORCO * sum(self.pior[a] for a, _, _ in trios[i:] if a not in parados)
+            modelo = self.modelos[(ap, e)]
+            antes = (modelo.envios, modelo.usd, len(modelo.usos), len(modelo.medidas))
+            t0 = self.relogio()
+            estado, r = None, None
+            try:
+                self.orc.inicio()
+                r = agente_dados.responder(q["pergunta"], modelo, self.gasto, self.operacao, rodar=self.rodar,
+                                           tentativas=TENTATIVAS_ESFORCO, cortar=True)
+            except gasto.GastoError as x:
+                self.parada = f"{ap} {e}: {x}"
+                return 4
+            except LimiteDia as x:
+                parados.add(ap)
+                motivos.append(str(x))
+                rc = 5
+                continue
+            except M.SemProvedor:
+                estado = "sem provedor"
+            except M.ProvedorError as x:
+                estado = "parado"
+                motivos.append(str(x))
+            if r is not None:
+                estado = "cortada" if r["cortada"] else "certa" if r["ok"] and nota(q, r["valor"]) else "errada"
+            novas = modelo.medidas[antes[3]:]
+            med = novas[-1] if novas else {}
+            tentativas = (len(r["tentativas"]) + (1 if r["ok"] else 0)) if r else None
+            linha = {"modelo": ap, "esforco": e, "id": q["id"], "concluida": r is not None, "estado": estado,
+                     "valor": r["valor"] if r else None, "tentativas": tentativas,
+                     "primeira": estado == "certa" and tentativas == 1, "envios": modelo.envios - antes[0],
+                     **_contas(modelo.usos[antes[2]:]), "usd": modelo.usd - antes[1],
+                     **{k: med.get(k) for k in ("raciocinio", "origem_raciocinio", "parada", "bytes_visiveis", "segundos_envio")},
+                     "cortada": bool(r and r["cortada"]), "vazia": bool(r and r["vazia"]),
+                     "segundos": round(self.relogio() - t0, 3)}
+            self._gravar(linha)
+            acima = [m["usd_envio"] for m in novas if m["usd_envio"] > self.pior[ap] + 1e-12]
+            if acima:
+                self.parada = (f"{ap} {e}: um envio custou US$ {max(acima):.6f}, acima do pior caso de 1 envio "
+                               f"(US$ {self.pior[ap]:.6f}); a rodada parou antes do envio seguinte")
+                return 4
+            if estado == "parado":
+                parados.add(ap)
+                rc = 5
+            elif estado == "sem provedor":
+                seguidas[ap] = seguidas.get(ap, 0) + 1
+                if seguidas[ap] >= SEM_PROVEDOR_SEGUIDAS:
+                    parados.add(ap)
+                    motivos.append(f"{ap}: {SEM_PROVEDOR_SEGUIDAS} perguntas seguidas sem provedor")
+                    rc = 5
+            else:
+                seguidas[ap] = 0
+        feitas = self.feitos | {(l["modelo"], l["esforco"], l["id"]) for l in self.linhas if l["concluida"]}
+        if any((ap, e, q["id"]) not in feitas for ap, e, q in ordem_esforco(self.perguntas, self.apelidos)):
+            rc = 5
+        self.parada = "; ".join(motivos)
+        return rc
+
+
 # --- the report ---------------------------------------------------------------------------------------------------
 def commit():
     """The checked-out commit, read from .git without running git."""
@@ -369,6 +475,158 @@ def comparacao(linhas, perguntas, rodada="completa", ids=None, sha_perguntas="",
           "Com 1 rodada, diferença menor que 6 perguntas não separa dois modelos "
           "(teste exato de 2 lados a 5%: 6 a 0 dá 0,031 e 5 a 0 dá 0,063).", "",
           "## Ids", ""] + [f"- {ap}: `{mid}`" for ap, mid in ids.items()] + [
+          "", "## Conferência", "",
+          f"- sha256 das perguntas: {sha_perguntas}",
+          f"- sha256 do prefixo: {hashlib.sha256(M.PREFIXO.encode()).hexdigest()}",
+          f"- commit: {commit()}", ""]
+    return "\n".join(s)
+
+
+def teste_sinal(a, b):
+    """Exact two-sided sign test: a wins against b, ties already removed."""
+    n = a + b
+    if n == 0:
+        return 1.0
+    return min(1.0, 2 * sum(math.comb(n, k) for k in range(min(a, b) + 1)) / 2 ** n)
+
+
+def _virgula(x, casas=2):
+    return f"{x:.{casas}f}".replace(".", ",")
+
+
+def _ultimas_esforco(linhas):
+    u = {}
+    for l in linhas:
+        u[(l["modelo"], l.get("esforco"), l["id"])] = l
+    return u
+
+
+def _completa(l):
+    """Answered, and not stopped by the output limit."""
+    return l is not None and bool(l.get("concluida")) and l.get("estado") != "cortada" and l.get("parada") not in M.CORTE
+
+
+def _somar(vals):
+    v = [x for x in vals if x is not None]
+    return sum(v) if v else None
+
+
+def _razoes(pares, campo):
+    """(sum ratio, lowest and highest ratio, medium higher in, medium lower in, pairs with the value) over complete pairs."""
+    ps = [(b[campo], m[campo]) for b, m in pares if b.get(campo) is not None and m.get(campo) is not None]
+    if not ps:
+        return None
+    sb, sm = sum(x for x, _ in ps), sum(y for _, y in ps)
+    rs = [y / x for x, y in ps if x > 0]
+    return {"vezes": sm / sb if sb > 0 else None, "menor": min(rs) if rs else None, "maior": max(rs) if rs else None,
+            "mais": sum(y > x for x, y in ps), "menos": sum(y < x for x, y in ps), "n": len(ps)}
+
+
+def _frase(mais, menos, verbo):
+    p = teste_sinal(mais, menos)
+    if p < 0.05:
+        return f"neste teste, o médio {verbo} {'mais' if mais > menos else 'menos'} (p = {_virgula(p, 3)})", mais > menos
+    return f"não separa (p = {_virgula(p, 3)})", False
+
+
+def comparacao_esforco(linhas, perguntas, rodada="completa", ids=None, sha_perguntas="", ensaio=False, hoje=None):
+    total = len(perguntas)
+    qids = [q["id"] for q in perguntas]
+    ids = ids or {ap: M.MODELOS[ap][0] for ap in M.APELIDOS}
+    aps = [ap for ap in ids if ap != ULTIMO] + [ap for ap in ids if ap == ULTIMO]
+    u = _ultimas_esforco(linhas)
+    de = lambda ap, e: [u[(ap, e, q)] for q in qids if (ap, e, q) in u]
+    s = ["ENSAIO: nenhum modelo real", ""] if ensaio else []
+    s += [f"# Comparação dos esforços: rodada {rodada}", "",
+          f"1 rodada de {total} perguntas, {len(aps)} modelos, 1 modelo por vez. Data: {hoje or gasto.hoje_sp()}. "
+          f"esforço: low e medium, limite de {LIMITE_ESFORCO} tokens de saída, {TENTATIVAS_ESFORCO} tentativa por pergunta.",
+          "US$ é o custo do livro, não é a conta do provedor.", ""]
+    if ensaio:
+        s += ["Ensaio: os 5 modelos são envios falsos no formato de cada provedor, com preços fictícios e relógio virtual.", ""]
+    # 1. one row per model and effort
+    s += ["## Por modelo e esforço", "",
+          "| modelo | esforço | acertos | cortadas | vazias | sem resposta | entrada | saída cobrada | raciocínio "
+          "| porcentagem de raciocínio | bytes visíveis | US$ | tempo mediano do envio |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for ap in aps:
+        for e in ESFORCOS:
+            ls = de(ap, e)
+            com = [l for l in ls if l.get("raciocinio") is not None]
+            if com:
+                inf = sum(l.get("origem_raciocinio") == "informado" for l in com)
+                rac = f"{sum(l['raciocinio'] for l in com)} ({inf} informado, {sum(l.get('origem_raciocinio') == 'calculado' for l in com)} calculado)"
+            else:
+                rac = "não informado"
+            den = sum(l["saida"] for l in com if l.get("saida") is not None)
+            num = sum(l["raciocinio"] for l in com if l.get("saida") is not None)
+            pct = f"{_virgula(100 * num / den, 1)}%" if den > 0 else "não informado"
+            seg = [l["segundos_envio"] for l in ls if l.get("segundos_envio") is not None]
+            tempo = f"{statistics.median(seg):.1f} s" if seg else "não informado"
+            s.append(f"| {ap} | {e} | {sum(l['estado'] == 'certa' for l in ls)} de {total} | {sum(l['estado'] == 'cortada' for l in ls)} "
+                     f"| {sum(bool(l.get('vazia')) for l in ls)} | {total - sum(bool(l.get('concluida')) for l in ls)} "
+                     f"| {_conta(_soma([l.get('entrada') for l in ls]))} | {_conta(_soma([l.get('saida') for l in ls]))} | {rac} | {pct} "
+                     f"| {_conta(_soma([l.get('bytes_visiveis') for l in ls]))} | {sum(l.get('usd', 0.0) for l in ls):.6f} | {tempo} |")
+    # 2. medium against low, over complete pairs
+    s += ["", "## Médio contra baixo", "",
+          "Só pares completos: as 2 respostas da pergunta vieram e nenhuma parou no limite. Vezes é a soma do médio dividida pela "
+          "soma do baixo; acertos contam as 20 perguntas.", "",
+          "| modelo | pares completos | saída: vezes | saída: menor e maior | saída: médio maior em | US$: vezes | US$: menor e maior "
+          "| US$: médio maior em | tempo: vezes | tempo: menor e maior | tempo: médio maior em | acertos: ganhas e perdidas | sem g10 e l07 |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    frases = []
+    for ap in aps:
+        pares = [(u[(ap, "low", q)], u[(ap, "medium", q)]) for q in qids
+                 if _completa(u.get((ap, "low", q))) and _completa(u.get((ap, "medium", q)))]
+        cel, med = [], {}
+        for campo in ("saida", "usd", "segundos_envio"):
+            r = _razoes(pares, campo)
+            med[campo] = r
+            if r is None:
+                cel += ["não informado"] * 3
+                continue
+            cel += [_virgula(r["vezes"]) if r["vezes"] is not None else "não informado",
+                    f"{_virgula(r['menor'])} a {_virgula(r['maior'])}" if r["menor"] is not None else "não informado",
+                    f"{r['mais']} de {r['n']}"]
+        certa = lambda e, q: (u.get((ap, e, q)) or {}).get("estado") == "certa"
+        ganhas = lambda qs: (sum(certa("medium", q) and not certa("low", q) for q in qs), sum(certa("low", q) and not certa("medium", q) for q in qs))
+        g, p = ganhas(qids)
+        g2, p2 = ganhas([q for q in qids if q not in SEM_GABARITO])
+        s.append(f"| {ap} | {len(pares)} de {total} | " + " | ".join(cel) + f" | {g} e {p} | {g2} e {p2} |")
+        partes, respeitado = [], False
+        for campo, nome, verbo in (("saida", "saída cobrada", "gastou"), ("usd", "US$", "gastou"), ("segundos_envio", "tempo", "demorou")):
+            r = med[campo] or {"mais": 0, "menos": 0}
+            f, para_mais = _frase(r["mais"], r["menos"], verbo)
+            if campo == "saida":
+                respeitado = para_mais
+            partes.append(f"{nome}: {f}")
+        partes.append(f"acertos: {_frase(g, p, 'acertou')[0]}")
+        if not respeitado:
+            partes.append("não dá para saber se o médio foi respeitado")
+        frases.append(f"- {ap}: " + "; ".join(partes))
+    s += ["", "Teste exato de sinal, de 2 lados, sem os empates: abaixo de 0,05 separa.", ""] + frases
+    # 3. haiku against luna, over the questions both answered completely
+    s += ["", "## haiku contra luna", "",
+          "| esforço | modelo | perguntas | saída cobrada | raciocínio | tokens visíveis | bytes visíveis |", "|---|---|---|---|---|---|---|"]
+    for e in ESFORCOS:
+        qs = [q for q in qids if _completa(u.get(("haiku", e, q))) and _completa(u.get(("luna", e, q)))]
+        for ap in ("haiku", "luna"):
+            ls = [u[(ap, e, q)] for q in qs]
+            vis = [l["saida"] - l["raciocinio"] if l.get("saida") is not None and l.get("raciocinio") is not None else None for l in ls]
+            s.append(f"| {e} | {ap} | {len(qs)} | {_conta(_soma([l.get('saida') for l in ls]))} "
+                     f"| {_conta(_soma([l.get('raciocinio') for l in ls]))} | {_conta(_soma(vis))} "
+                     f"| {_conta(_soma([l.get('bytes_visiveis') for l in ls]))} |")
+    s += ["", "## Avisos", "",
+          "- `g10` e `l07` têm gabarito discutível: a coluna sem g10 e l07 tira as 2.",
+          "- O mesmo nome de esforço não é o mesmo esforço entre provedores: compare o médio com o baixo dentro de cada modelo.",
+          "- No deepseek, médio é igual a alto (F-06).",
+          "- Cada modelo conta tokens do seu jeito, por isso os bytes visíveis vão junto.", "",
+          "## Limites do método", "",
+          "- É 1 execução, sem fixar o sorteio do modelo.",
+          "- A variação de um dia para o outro não foi medida.",
+          "- São até 20 testes, e 1 pode passar por acaso.",
+          "- Tirar as cortadas pode deixar a razão do médio menor que a real.",
+          "- O tempo inclui a rede deste servidor.", "",
+          "## Ids", ""] + [f"- {ap}: `{ids[ap]}`" for ap in aps] + [
           "", "## Conferência", "",
           f"- sha256 das perguntas: {sha_perguntas}",
           f"- sha256 do prefixo: {hashlib.sha256(M.PREFIXO.encode()).hexdigest()}",
@@ -438,6 +696,57 @@ class EnvioEnsaio:
                                "prompt_tokens_details": {"cached_tokens": 0 if primeiro else prefixo}}}
 
 
+RACIOCINIO_ENSAIO = {"low": 200, "medium": 600}  # fictitious reasoning tokens per send
+# planted cases: (nickname, effort, question id)
+CORTADA_ENSAIO, VAZIA_ENSAIO, ZERO_ENSAIO = ("gpt-oss", "medium", "g05"), ("luna", "medium", "l04"), ("haiku", "low", "g03")
+
+
+class EnvioEnsaioEsforco(EnvioEnsaio):
+    """The rehearsal sender of the effort comparison: the reasoning count in each provider's shape (haiku, luna and
+    gpt-oss inform it, gemini only in the total, deepseek not at all), 1 answer cut by the limit, 1 empty answer, 1
+    informed 0, and a virtual clock that moves during each send."""
+
+    def __init__(self, apelido, perguntas, respostas, relogio=None):
+        super().__init__(apelido, perguntas, respostas)
+        self.relogio = relogio
+
+    def __call__(self, url, cab, corpo, timeout):
+        d = json.loads(corpo)
+        esf = d["output_config"]["effort"] if "output_config" in d else d["reasoning"]["effort"] if "reasoning" in d else d["reasoning_effort"]
+        st, r = super().__call__(url, cab, corpo, timeout)
+        texto = d["messages"][-1]["content"]
+        caso = (self.apelido, esf, self.ids[re.match(r"Pergunta: (.*)\n", texto).group(1)])
+        rac = 0 if caso == ZERO_ENSAIO else RACIOCINIO_ENSAIO[esf]
+        parada = "length" if caso == CORTADA_ENSAIO else None
+        if self.tipo == "anthropic":
+            u = r["usage"]
+            u["output_tokens"] += rac
+            u["output_tokens_details"] = {"thinking_tokens": rac}
+            r["stop_reason"] = "end_turn"
+            cobrada = u["output_tokens"]
+        else:
+            u, msg = r["usage"], r["choices"][0]
+            if caso == VAZIA_ENSAIO:
+                msg["message"]["content"] = ""
+                u["completion_tokens"] = 0
+            if caso == CORTADA_ENSAIO:
+                msg["message"]["content"] = msg["message"]["content"][:40]
+                u["completion_tokens"] = d["max_tokens"]
+                rac = d["max_tokens"] - 10
+            if self.apelido == "gemini":
+                u["total_tokens"] = u["prompt_tokens"] + u["completion_tokens"] + rac
+            else:
+                if caso != CORTADA_ENSAIO:
+                    u["completion_tokens"] += rac
+                if self.apelido != "deepseek":
+                    u["completion_tokens_details"] = {"reasoning_tokens": rac}
+            msg["finish_reason"] = parada or "stop"
+            cobrada = max(u["completion_tokens"], u.get("total_tokens", 0) - u["prompt_tokens"])
+        if self.relogio:
+            self.relogio.esperar(1.0 + cobrada / 200)
+        return st, r
+
+
 # --- command line -------------------------------------------------------------------------------------------------
 def opcoes(argv):
     vals, i = {}, 0
@@ -490,6 +799,9 @@ def _conferir_pasta(saida, info, continuar):
         for k in ("rodada", "perguntas_sha256", "prefixo_sha256", "modelos"):
             if antes.get(k) != info[k]:
                 raise UsoError(f"perguntas, prefixo ou modelos mudaram desde o início desta rodada ({k})")
+        for k in ("esforcos", "limite_saida", "tentativas"):  # absent in a folder of the round without --comparar-esforco
+            if antes.get(k) != info.get(k):
+                raise UsoError(f"esforço, limite ou tentativas mudaram desde o início desta rodada ({k})")
         return antes
     arq.write_text(json.dumps(info, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return info
@@ -536,6 +848,9 @@ def _main(argv, out, err, trava):
     ids = {ap: M.MODELOS[ap][0] for ap in ordem}
     info = {"rodada": rodada, "perguntas_sha256": q["sha256"], "prefixo_sha256": hashlib.sha256(M.PREFIXO.encode()).hexdigest(),
             "modelos": ids, "livro_inicio": guarda.livro.gasto()}
+    esforco = bool(vals.get("--comparar-esforco"))
+    if esforco:
+        info.update(esforcos=list(ESFORCOS), limite_saida=LIMITE_ESFORCO, tentativas=TENTATIVAS_ESFORCO)
     info = _conferir_pasta(saida, info, bool(vals.get("--continuar")))
     if ensaio:
         respostas = json.loads(RESPOSTAS_ENSAIO.read_text(encoding="utf-8"))
@@ -549,25 +864,45 @@ def _main(argv, out, err, trava):
     dados_operacao = agente_dados.ler_dados(agente_dados.OPERACAO_PADRAO, "--operacao")
     tetos = [(M.TETO_USD, 0.0)] + ([(TETO_FUMACA_USD, info["livro_inicio"])] if rodada == "fumaca" else [])
     resultados = saida / "resultados.jsonl"
-    feitos_ = feitos(resultados)
-    abertas = [ap for ap in ordem for x in perguntas if (ap, x["id"]) not in feitos_]
-    orc = orcamento(guarda.livro, tetos, pendente=agente_dados.TENTATIVAS * sum(M.pior_envio(guarda, ap) for ap in abertas))
-    orc.inicio()  # ledger + 3 sends at the worst price for each open question, before any send
+    if esforco:
+        feitos_ = feitos(resultados, esforco=True)
+        abertas = [ap for ap, e, x in ordem_esforco(perguntas, ordem) if (ap, e, x["id"]) not in feitos_]
+        pendente = TENTATIVAS_ESFORCO * sum(M.pior_envio(guarda, ap, LIMITE_ESFORCO) for ap in abertas)
+    else:
+        feitos_ = feitos(resultados)
+        abertas = [ap for ap in ordem for x in perguntas if (ap, x["id"]) not in feitos_]
+        pendente = agente_dados.TENTATIVAS * sum(M.pior_envio(guarda, ap) for ap in abertas)
+    orc = orcamento(guarda.livro, tetos, pendente=pendente)
+    orc.inicio()  # ledger + the worst case of each open send, before any send
     sandbox_codigo.pronto()
-    if ensaio:
+    if ensaio and esforco:
+        envios = {ap: EnvioEnsaioEsforco(ap, perguntas, respostas, relogio=rel) for ap in ordem}
+    elif ensaio:
         envios = {ap: EnvioEnsaio(ap, perguntas, respostas) for ap in ordem}
     else:
         envios = {ap: M.enviador() for ap in ordem}
-    modelos = montar_modelos(guarda, orc, chaves, envios, relogio=relogio, esperar=esperar)
-    r = Rodada(perguntas, modelos, guarda, orc, resultados, dados_gasto, dados_operacao,
-               rodar=rodar_codigo, relogio=relogio, feitos=feitos_)
+    if esforco:
+        modelos = montar_modelos_esforco(guarda, orc, chaves, envios, relogio=relogio, esperar=esperar)
+        r = RodadaEsforco(perguntas, modelos, guarda, orc, resultados, dados_gasto, dados_operacao,
+                          rodar=rodar_codigo, relogio=relogio, feitos=feitos_)
+    else:
+        modelos = montar_modelos(guarda, orc, chaves, envios, relogio=relogio, esperar=esperar)
+        r = Rodada(perguntas, modelos, guarda, orc, resultados, dados_gasto, dados_operacao,
+                   rodar=rodar_codigo, relogio=relogio, feitos=feitos_)
     rc = r.correr()
     todas = [json.loads(t) for t in resultados.read_text(encoding="utf-8").splitlines() if t.strip()] if resultados.exists() else []
-    md = comparacao(todas, perguntas, rodada=rodada, ids=ids, sha_perguntas=q["sha256"], ensaio=ensaio, hoje=gasto.hoje_sp())
+    if esforco:
+        md = comparacao_esforco(todas, perguntas, rodada=rodada, ids=ids, sha_perguntas=q["sha256"], ensaio=ensaio, hoje=gasto.hoje_sp())
+    else:
+        md = comparacao(todas, perguntas, rodada=rodada, ids=ids, sha_perguntas=q["sha256"], ensaio=ensaio, hoje=gasto.hoje_sp())
     (saida / "comparacao.md").write_text(md, encoding="utf-8")
     if ensaio:
         print("ENSAIO: nenhum modelo real", file=out)
-    print(linha_vencedor(placar(todas, list(ids)), len(perguntas)), file=out)
+    if esforco:
+        feitas = feitos(resultados, esforco=True)
+        print(f"{len(feitas)} de {len(ordem) * len(ESFORCOS) * len(perguntas)} respostas concluídas (modelo, esforço e pergunta)", file=out)
+    else:
+        print(linha_vencedor(placar(todas, list(ids)), len(perguntas)), file=out)
     if r.parada:
         print(f"parada: {sandbox_codigo.limpo(r.parada)}", file=err if rc else out)
     print(f"comparação: {saida / 'comparacao.md'}", file=out)
