@@ -131,6 +131,12 @@ código que calculou a resposta (rodou no sandbox: sem rede, sem chave, sem arqu
 .venv/bin/python -I lab.py comparar-modelos --ensaio --saida /tmp/ensaio
 ```
 
+`--comparar-esforco` asks each question once in `low` and once in `medium` per model, and `comparacao.md` puts the 2 efforts side by side (output, reasoning, cost, time). Its rehearsal, with fake senders and no spending:
+
+```sh
+.venv/bin/python -I lab.py comparar-modelos --ensaio --comparar-esforco --saida /tmp/ensaio-esforco
+```
+
 | module | what it does | test |
 |---|---|---|
 | [sandbox_codigo.py](sandbox_codigo.py) | runs the program inside `bwrap` with one fixed command line and limits | [tests/test_sb_s2.py](tests/test_sb_s2.py) |
