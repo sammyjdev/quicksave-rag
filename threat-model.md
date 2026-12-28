@@ -1,6 +1,6 @@
 # Threat model of a small retrieval lab
 
-This page says what the lab does and does not do about eight kinds of risk. It was re-read on the public commit that added the code, `Add the retrieval lab code and its tests`; every file named below is in that commit. It is a list of what is shown, not a claim of protection. The test column names the test in `tests/` that checks what the row shows; `none` means no test does.
+This page says what the lab does and does not do about eight kinds of risk. It was re-read on the public commit that added the code, `Add the retrieval lab code and its tests`, which has every file named below except `leitor_isolado.py`. That file came later, in `Read each PDF in a child process with limits on memory, CPU, time and output`, and rows 4, 5 and 6 were rewritten then. It is a list of what is shown, not a claim of protection. The test column names the test in `tests/` that checks what the row shows; `none` means no test does.
 
 Reading: 1 has, 6 partial, 1 has not.
 
