@@ -266,6 +266,10 @@ The data agent sends no document text. With a real model, `perguntar` and `compa
 | 6 | `portao` failed the arm (`hi` < 0); for `perguntar` and `comparar-modelos`, the sandbox is not available (`bwrap` missing or not working) |
 | 7 | `perguntar`: no valid answer after the attempts |
 
+## Reporting a problem
+
+For a vulnerability, follow [SECURITY.md](SECURITY.md). For a wrong number, a broken link or an unclear sentence, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Glossary
 
 The Portuguese terms that recur in commands, files and messages:
