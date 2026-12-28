@@ -388,10 +388,10 @@ class RelogioVirtual:
         self.t += max(0.0, s)
 
 
-PRECOS_ENSAIO = {  # nickname: (in, out, cache read, cache write, write origin); fictitious
-    "deepseek": (0.1, 0.3, 0.01, 0.1, "cobrado como entrada"), "luna": (0.1, 0.5, 0.01, 0.125, "lido"),
-    "haiku": (0.1, 0.5, 0.01, 0.125, "lido"), "gpt-oss": (0.3, 0.7, 0.15, 0.3, "cobrado como entrada"),
-    "gemini": (0.25, 1.5, 0.025, 0.25, "cobrado como entrada")}
+PRECOS_ENSAIO = {  # nickname: (in, out, cache read, cache write, write origin); fictitious, none is a provider's price
+    "deepseek": (0.1, 0.3, 0.01, 0.1, "cobrado como entrada"), "luna": (0.12, 0.48, 0.012, 0.15, "lido"),
+    "haiku": (0.11, 0.55, 0.011, 0.14, "lido"), "gpt-oss": (0.3, 0.7, 0.15, 0.3, "cobrado como entrada"),
+    "gemini": (0.2, 1.2, 0.02, 0.2, "cobrado como entrada")}
 
 
 def precos_ensaio(hoje):

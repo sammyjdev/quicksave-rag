@@ -4,3 +4,10 @@ modelos/*
 indices/
 __pycache__/
 *.pyc
+# real run files: ledgers, runs, prices, records and keys stay out of the repo
+gasto*.jsonl
+!exemplos/gasto-ficticio.jsonl
+rodada-*
+precos-*.json
+registro.jsonl
+*.chave

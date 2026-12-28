@@ -10,10 +10,13 @@ M, C = modelos_agente, comparar_modelos
 HOJE = "2026-12-26"
 GASTO = (RAIZ / "exemplos" / "gasto-ficticio.jsonl").read_bytes()
 OPERACAO = (RAIZ / "exemplos" / "operacao-ficticia.csv").read_bytes()
-PRECOS = {  # nickname: (in, out, cache read, cache write, write origin) as in the plan's table
-    "deepseek": (0.098, 0.294, 0.0029, 0.098, "cobrado como entrada"), "luna": (0.10, 0.50, 0.01, 0.125, "lido"),
-    "haiku": (0.10, 0.50, 0.01, 0.125, "lido"), "gpt-oss": (0.33, 0.71, 0.165, 0.33, "cobrado como entrada"),
-    "gemini": (0.25, 1.50, 0.025, 0.25, "cobrado como entrada")}
+PRECOS = {  # nickname: (in, out, cache read, cache write, write origin); public prices, read on the date and at the source beside each line
+    "deepseek": (0.098, 0.294, 0.0029, 0.098, "cobrado como entrada"),  # 2026-12-26, https://deepinfra.com/pricing, https://docs.deepinfra.com/chat/prompt-cache-retention.md
+    "luna": (0.10, 0.50, 0.01, 0.125, "lido"),  # 2026-12-26, openrouter.ai
+    "haiku": (0.10, 0.50, 0.01, 0.125, "lido"),  # 2026-12-26, platform.claude.com
+    "gpt-oss": (0.33, 0.71, 0.165, 0.33, "cobrado como entrada"),  # 2026-12-26, https://console.groq.com/docs/prompt-caching, https://console.groq.com/docs/rate-limits
+    "gemini": (0.25, 1.50, 0.025, 0.25, "cobrado como entrada"),  # 2026-12-26, https://ai.google.dev/gemini-api/docs/pricing, https://ai.google.dev/gemini-api/docs/caching
+}
 
 
 def tabela_precos(hoje=HOJE):

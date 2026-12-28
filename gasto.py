@@ -57,7 +57,8 @@ class Precos:
 
     def preco_cache(self, modelo):
         """{"entrada", "saida", "lido", "gravado"} per 1M tokens, all read today; a cache price empty, 0 or without
-        origin (`lido`, or `cobrado como entrada` with the input price) is refused."""
+        origin (`lido`, or `cobrado como entrada` with the input price), or a read price above the higher of input and
+        write, is refused."""
         p_in, p_out = self.preco(modelo)
         m = self.modelos[modelo]
         if not _preco_ok(p_in) or not _preco_ok(p_out):
@@ -69,6 +70,8 @@ class Precos:
                     or (origem == "cobrado como entrada" and v != p_in):
                 raise GastoError(f"preço de cache sem valor ou sem origem: {modelo} ({parte})")
             r[parte] = v
+        if r["lido"] > max(r["entrada"], r["gravado"]):
+            raise GastoError(f"preço de cache incoerente: {modelo} (leitura acima da entrada e da gravação)")
         return r
 
 

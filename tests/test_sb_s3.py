@@ -7,12 +7,12 @@ from tests.apoio_sandbox import RAIZ, ContaProcessos, exigir_sandbox
 
 M = modelos_agente
 HOJE = "2026-12-26"
-TABELA = {  # nickname: (id, host, in, out, cache read, cache write, write origin)
-    "deepseek": ("deepseek-ai/DeepSeek-V4.1-Flash-1214", "api.deepinfra.com", 0.098, 0.294, 0.0029, 0.098, "cobrado como entrada"),
-    "luna": ("openai/gpt-6-luna", "openrouter.ai", 0.10, 0.50, 0.01, 0.125, "lido"),
-    "haiku": ("claude-haiku-5-5", "api.anthropic.com", 0.10, 0.50, 0.01, 0.125, "lido"),
-    "gpt-oss": ("openai/gpt-oss-120b", "api.groq.com", 0.33, 0.71, 0.165, 0.33, "cobrado como entrada"),
-    "gemini": ("gemini-3.1-flash-lite", "generativelanguage.googleapis.com", 0.25, 1.50, 0.025, 0.25, "cobrado como entrada"),
+TABELA = {  # nickname: (id, host, in, out, cache read, cache write, write origin); public prices, read on the date and at the source beside each line
+    "deepseek": ("deepseek-ai/DeepSeek-V4.1-Flash-1214", "api.deepinfra.com", 0.098, 0.294, 0.0029, 0.098, "cobrado como entrada"),  # 2026-12-26, https://deepinfra.com/pricing, https://docs.deepinfra.com/chat/prompt-cache-retention.md
+    "luna": ("openai/gpt-6-luna", "openrouter.ai", 0.10, 0.50, 0.01, 0.125, "lido"),  # 2026-12-26, openrouter.ai
+    "haiku": ("claude-haiku-5-5", "api.anthropic.com", 0.10, 0.50, 0.01, 0.125, "lido"),  # 2026-12-26, platform.claude.com
+    "gpt-oss": ("openai/gpt-oss-120b", "api.groq.com", 0.33, 0.71, 0.165, 0.33, "cobrado como entrada"),  # 2026-12-26, https://console.groq.com/docs/prompt-caching, https://console.groq.com/docs/rate-limits
+    "gemini": ("gemini-3.1-flash-lite", "generativelanguage.googleapis.com", 0.25, 1.50, 0.025, 0.25, "cobrado como entrada"),  # 2026-12-26, https://ai.google.dev/gemini-api/docs/pricing, https://ai.google.dev/gemini-api/docs/caching
 }
 GASTO = (RAIZ / "exemplos" / "gasto-ficticio.jsonl").read_bytes().rstrip(b"\n") + b"\n"
 OPERACAO = (RAIZ / "exemplos" / "operacao-ficticia.csv").read_bytes().rstrip(b"\n") + b"\n"
