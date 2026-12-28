@@ -172,10 +172,16 @@ def _ler(nome):
 ANTIGAS = {  # file: sentences that were false for the data agent and must not come back
     "README.md": ("They read three variables from the process environment, and nothing else:",),
     "NOTICE.md": ("Models named in this package, with the license on the model card",),
-    "threat-model.md": ("every file named below is in that commit", "the key is read only from the process environment"),
+    "threat-model.md": ("every file named below is in that commit", "the key is read only from the process environment",
+                        "which has every file named below except"),
     "docs/plans/sandbox.md": ("The paid runs, which wait for their own go.",),
 }
 COMPARATIVO = "The comparison between the real models is not published here: it waits for more data."
+RELEITURA = "2026-12-28"  # date of the re-read of the data agent section; change it here when the section is re-read
+
+
+# criterion 7: a suite count, a pull request number, a branch name, a score out of 20 or a paid run result
+CRITERIO_7 = r"(?i)\b\d{2,} (?:tests?|testes?)\b|\bPR ?#\d+|showcase/package-\d|\b\d+ ?/ ?20\b|resultado de rodada paga|paid run result"
 
 
 class TextosPublicos(unittest.TestCase):
@@ -193,12 +199,12 @@ class TextosPublicos(unittest.TestCase):
             self.assertIn(trecho, readme)
         linha3 = tm.splitlines()[2]
         self.assertIn("data agent", linha3)
-        self.assertIn("2026-12-28", linha3)
+        self.assertIn(RELEITURA, linha3)
+        self.assertIn("rows 1 to 8 except `leitor_isolado.py` and `modelos_agente.py`", linha3)
         linha5 = next(l for l in tm.splitlines() if l.startswith("| 5 | secrets |"))
         self.assertIn("AGENTE_CHAVE_<APELIDO>_ARQUIVO", linha5)
         self.assertIn("modelos_agente.py", linha5)
         self.assertIn("search lab", notice.splitlines()[2])
-        self.assertIn("has no sandbox", _ler("docs/overview.md"))
         self.assertIn("the search lab has no sandbox", _ler("docs/overview.md"))
         self.assertIn("falta de sandbox no lab de busca", _ler("docs/resumo.md"))
 
@@ -206,8 +212,11 @@ class TextosPublicos(unittest.TestCase):
         """T-SB-72: the README says once that the comparison of the real models is not published, with 0 numbers, 0 winner and 0 costs"""
         readme = _ler("README.md")
         self.assertEqual(readme.count(COMPARATIVO), 1)
-        self.assertIsNone(re.search(r"\d", COMPARATIVO))
-        self.assertIsNone(re.search(r"(?i)winner|vencedor|US\$", COMPARATIVO))
+        frase = re.search(r"[^.:]*comparison between the real models[^.]*\.", readme)  # the sentence as the README has it
+        self.assertIsNotNone(frase)
+        self.assertIsNone(re.search(r"\d", frase.group(0)))
+        paragrafo = next(p for p in readme.split("\n\n") if COMPARATIVO in p)
+        self.assertIsNone(re.search(r"(?i)winner|vencedor|venceu|US\$|\$ ?\d", paragrafo))
 
     def test_SB73_md_sem_pacote_7_nem_esforco(self):
         """T-SB-73: no `.md` of the repository mentions the reasoning comparison option or a later package"""
@@ -216,6 +225,22 @@ class TextosPublicos(unittest.TestCase):
                 continue
             texto = md.read_text(encoding="utf-8")
             self.assertIsNone(re.search(r"--comparar-esforco|(?i:package[- ]7|pacote 7)", texto), str(md.relative_to(RAIZ)))
+            self.assertIsNone(re.search(CRITERIO_7, texto), str(md.relative_to(RAIZ)))
+
+    def test_SB74_chave_do_agente_fora_do_paragrafo_da_busca(self):
+        """T-SB-74: the README's paragraph on the search commands' variables does not hold the agent's key file, and the agent's paragraph says the program warns only about the mode"""
+        readme = _ler("README.md")
+        busca = next(p for p in readme.split("\n\n") if "read three variables from the process environment" in p)
+        self.assertNotIn("AGENTE_CHAVE_<APELIDO>_ARQUIVO", busca)
+        agente = next(p for p in readme.split("\n\n") if "AGENTE_CHAVE_<APELIDO>_ARQUIVO" in p)
+        self.assertIn("the program warns only about the mode", agente)
+
+    def test_SB75_notice_diz_id_e_apelido(self):
+        """T-SB-75: NOTICE says, in English and in Portuguese, that the data agent's models are named by their API id or by the short name the code gives them"""
+        linhas = _ler("NOTICE.md").splitlines()
+        self.assertIn("by their API id or by the short name the code gives them", linhas[2])
+        resumo = next(l for l in linhas if l.startswith("Resumo em português"))
+        self.assertIn("pelo id da API ou pelo apelido do código", resumo)
 
 
 if __name__ == "__main__":

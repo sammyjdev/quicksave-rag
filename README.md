@@ -144,13 +144,15 @@ Where `bwrap` does not work, both commands exit with code 6 before a model is as
 
 Only the commands that call the API need it: `fumaca-api`, `indexar-api`, `chunk-llm`, `avaliar-r2 --braco emb:...|rr:...|llm:...`, `final-r2` (API arms only), `lat-s1` to `lat-s5`, `avaliar-lat` and `final-lat`. `estimar --slice S3|S4|S5|S6` prints the estimate per arm and calls nothing.
 
-These search commands read three variables from the process environment. The data agent reads its key from the file named in `AGENTE_CHAVE_<APELIDO>_ARQUIVO`, with mode 0600, kept outside the repository under a name ending in `.chave`, or asks for it with `--pedir-chaves`; `modelos_agente.py` reads it. The search commands read:
+These search commands read three variables from the process environment:
 
 - `LAB_API_BASE`: the base address of an OpenAI-compatible API. It must start with `https://`. The code appends `/openai/embeddings` and `/openai/chat/completions` to it, so give the base without those paths.
 - `LAB_API_KEY`: the key, sent only in the `Authorization: Bearer` header.
 - `LAB_LLM_MODELO`: the id of the chat model, needed by `chunk-llm` and `fumaca-api`.
 
 If one is missing, or the address does not start with `https://`, `lab.py` exits with code 2, names the variable and opens no connection. For the search commands, set the key in the environment of one command only. Never `echo` it, never run with `set -x`, never pass it as an argument and never write it to a file.
+
+The data agent does not take its key from these variables: `modelos_agente.py` reads it from the file named in `AGENTE_CHAVE_<APELIDO>_ARQUIVO`, or asks for it with `--pedir-chaves`. That file should be mode 0600, outside the repository, with a name ending in `.chave`; the program warns only about the mode.
 
 ## Spend limits
 
