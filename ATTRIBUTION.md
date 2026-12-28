@@ -11,4 +11,6 @@ License: Creative Commons Attribution 4.0 International, https://creativecommons
 
 What was changed: the PDF text was split into pages and passages, indexed, and used as the search corpus; questions and answers about it were written new. No passage is reproduced in this package.
 
-Resumo em português: o corpus vem de dois documentos com licença CC BY 4.0; as linhas acima são a atribuição exata; o texto foi dividido em páginas e trechos e indexado, e nenhum trecho é reproduzido aqui.
+The MIT license covers the code and the texts written for this repository. It does not cover the SRD documents listed here.
+
+Resumo em português: o corpus vem de dois documentos com licença CC BY 4.0; as linhas acima são a atribuição exata; o texto foi dividido em páginas e trechos e indexado, e nenhum trecho é reproduzido aqui. A licença MIT cobre o código e os textos escritos para este repositório, não os documentos do SRD.
