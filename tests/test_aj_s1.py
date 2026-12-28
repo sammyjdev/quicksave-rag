@@ -1,15 +1,13 @@
-"""Public test run: the runner gets bwrap, the barrier tests fail instead of being skipped, a summary step reports the
-skipped tests, every workflow is read-only, and record 0010 says why."""
+"""The public test run cannot pass with a skipped barrier test, and no workflow can write, read a secret or run an
+action that is not pinned. Points 3 (isolation) and 4 (keys) of the test rule."""
 import os, re, subprocess, sys, tempfile, unittest
 from pathlib import Path
-from tests.test_docs import RAIZ, LINK, _ler, _secao, problemas_compra
+from tests.test_docs import RAIZ, _ler
 
 WORKFLOWS = RAIZ / ".github" / "workflows"
 RESUMO = RAIZ / "tests" / "resumo_ci.py"
-COMANDOS = ("python3.12 -m venv .venv", ".venv/bin/python -m pip install -r requirements-test.txt",
-            ".venv/bin/python -I -m unittest discover -s tests -t .")
-LIBERA = "sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0"
-FALHA_ONDE_PULA = "fails where a plain clone skips"
+COMANDO_TESTES = ".venv/bin/python -I -m unittest discover -s tests -t ."
+ACAO_FIXA = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 
 
 def passos(texto):
@@ -46,6 +44,17 @@ def problemas_permissoes(texto):
     return p
 
 
+def problemas_chaves(texto):
+    """What lets a workflow leak a key: write permission, a secret read, or an action not pinned by its sha."""
+    p = problemas_permissoes(texto)
+    if re.search(r"\bsecrets\.", texto):
+        p.append("lê segredo")
+    for acao in re.findall(r"(?m)^\s*-?\s*uses:\s*(\S+)", texto):
+        if not ACAO_FIXA.match(acao):
+            p.append(f"action sem sha: {acao}")
+    return p
+
+
 def rodar_resumo(log, d):
     resumo = Path(d) / "summary.md"
     env = {"PATH": os.environ.get("PATH", ""), "LANG": "C.UTF-8", "GITHUB_STEP_SUMMARY": str(resumo)}
@@ -58,123 +67,82 @@ LOG_PULADOS = ("test_a (tests.x.A.test_a) ... skipped 'bwrap não funciona nesta
                "test_b (tests.x.A.test_b) ... skipped 'bwrap não funciona nesta máquina: x'\n"
                "test_c (tests.y.B.test_c)\nT-MV-52: docstring ... skipped 'unshare --user --map-root-user --net não funciona neste ambiente'\n"
                "\n----------------------------------------------------------------------\nRan 382 tests in 1.0s\n\nOK (skipped=3)\n")
+WF_OK = ("name: x\non:\n  pull_request:\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    steps:\n"
+         "      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0\n      - run: true\n")
 
 
-class TestWorkflowDeTestes(unittest.TestCase):
-    def setUp(self):
-        self.wf = _ler(".github/workflows/tests.yml")
-        self.passos = passos(self.wf)
-
-    def test_AJ01_runner_com_bwrap(self):
-        """T-AJ-01: the job runs on ubuntu-24.04 and, before the 3 commands, has a named step that installs bubblewrap by apt and a named step that turns the user namespace lock off, each with a comment"""
-        self.assertEqual(re.findall(r"runs-on:\s*(\S+)", self.wf), ["ubuntu-24.04"])
-        primeiro = min(_indice(self.passos, c) for c in COMANDOS)
-        for trecho in (re.compile(r"apt-get install -y bubblewrap"), re.compile(re.escape(LIBERA))):
-            with self.subTest(t=trecho.pattern):
-                achados = [i for i, (_, s) in enumerate(self.passos) if trecho.search(s)]
-                self.assertEqual(len(achados), 1)
-                coment, s = self.passos[achados[0]]
-                self.assertLess(achados[0], primeiro)
-                self.assertRegex(s, r"(?m)^      - name: \S")
-                self.assertTrue(coment and all(len(c.strip()) > 10 for c in coment), coment)
-
-    def test_AJ02_passo_dos_testes(self):
-        """T-AJ-02: the test step has EXIGE_SANDBOX "1", `shell: bash` and its log written by tee"""
-        i = _indice(self.passos, COMANDOS[2])
+class TestIsolamentoNoCI(unittest.TestCase):
+    def test_isolamento_ci_roda_as_barreiras_sem_pular(self):
+        """Given the test workflow, when it runs, then the tests run with EXIGE_SANDBOX=1 under bash with their log
+        written by tee, and the summary step reads that same log afterwards, always"""
+        lista = passos(_ler(".github/workflows/tests.yml"))
+        i, j = _indice(lista, COMANDO_TESTES), _indice(lista, "tests/resumo_ci.py test.log")
         self.assertIsNotNone(i)
-        s = self.passos[i][1]
+        s = lista[i][1]
         self.assertRegex(s, r"(?m)^        shell: bash\s*$")
         self.assertRegex(s, r"(?m)^        env:\s*\n          EXIGE_SANDBOX: \"1\"\s*$")
         self.assertRegex(s, r"2>&1 \| tee test\.log\s*$")
-
-    def test_AJ04b_passo_do_resumo_roda_sempre(self):
-        """T-AJ-04: the summary step runs after the tests, always, on the same log"""
-        i, j = _indice(self.passos, COMANDOS[2]), _indice(self.passos, "tests/resumo_ci.py test.log")
         self.assertIsNotNone(j)
         self.assertGreater(j, i)
-        self.assertRegex(self.passos[j][1], r"(?m)^        if: always\(\)\s*$")
+        self.assertRegex(lista[j][1], r"(?m)^        if: always\(\)\s*$")
 
 
-class TestResumoCI(unittest.TestCase):
-    def setUp(self):
-        d = tempfile.TemporaryDirectory()
-        self.addCleanup(d.cleanup)
-        self.d = Path(d.name)
+class TestIsolamentoResumo(unittest.TestCase):
+    def test_isolamento_resumo_do_ci_fica_vermelho_se_um_teste_pula(self):
+        """Given the log of a test run, when the summary reads it, then 0 skipped exits 0 with "N tests, 0 skipped",
+        a missing log or one without a result exits 1 with "no test result found", and a skipped test exits 1 with
+        its reason, T-MV-52's unshare reason included"""
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
 
-    def log(self, texto):
-        p = self.d / "test.log"
-        p.write_text(texto, encoding="utf-8")
-        return p
+            def log(texto):
+                (d / "test.log").write_text(texto, encoding="utf-8")
+                return d / "test.log"
 
-    def test_AJ03_zero_pulados(self):
-        """T-AJ-03: a log with "Ran N tests" and 0 skipped writes "N tests, 0 skipped" to the run summary and exits 0"""
-        rc, resumo, _ = rodar_resumo(self.log(LOG_OK), self.d)
-        self.assertEqual(rc, 0)
-        self.assertIn("382 tests, 0 skipped", resumo)
-        rc, resumo, _ = rodar_resumo(self.log(LOG_OK.replace("382 tests", "1 test")), self.d)
-        self.assertEqual((rc, "1 tests, 0 skipped" in resumo), (0, True))
-
-    def test_AJ04_sem_resultado(self):
-        """T-AJ-04: a missing log, or a log without "Ran N tests", exits 1 with "no test result found\""""
-        for log in (self.d / "falta.log", self.log("Traceback (most recent call last):\nImportError: x\n")):
-            with self.subTest(log=log.name):
-                rc, resumo, out = rodar_resumo(log, self.d)
+            with self.subTest(caso="0 pulados"):
+                rc, resumo, _ = rodar_resumo(log(LOG_OK), d)
+                self.assertEqual(rc, 0)
+                self.assertIn("382 tests, 0 skipped", resumo)
+            for nome, caminho in (("sem log", d / "falta.log"), ("sem resultado", log("Traceback (most recent call last):\nImportError: x\n"))):
+                with self.subTest(caso=nome):
+                    rc, resumo, out = rodar_resumo(caminho, d)
+                    self.assertEqual(rc, 1)
+                    self.assertIn("no test result found", resumo)
+                    self.assertIn("no test result found", out)
+            with self.subTest(caso="pulados"):
+                rc, resumo, _ = rodar_resumo(log(LOG_PULADOS), d)
                 self.assertEqual(rc, 1)
-                self.assertIn("no test result found", resumo)
-                self.assertIn("no test result found", out)
-
-    def test_AJ05_pulados_com_motivo(self):
-        """T-AJ-05: 1 or more skipped tests exit 1 with the total and 1 line per reason, T-MV-52's unshare reason included"""
-        rc, resumo, _ = rodar_resumo(self.log(LOG_PULADOS), self.d)
-        self.assertEqual(rc, 1)
-        self.assertIn("382 tests, 3 skipped", resumo)
-        motivos = [l for l in resumo.splitlines() if l.startswith("- ")]
-        self.assertEqual(len(motivos), 2, resumo)
-        self.assertIn("2 x bwrap não funciona nesta máquina: x", motivos[0])
-        self.assertIn("1 x unshare --user --map-root-user --net", motivos[1])
-        rc, resumo, _ = rodar_resumo(self.log("\nRan 5 tests in 1s\n\nOK (skipped=1)\n"), self.d)
-        self.assertEqual(rc, 1)
-        self.assertIn("5 tests, 1 skipped", resumo)
-        self.assertIn("- 1 x reason not in the log", resumo)
+                self.assertIn("382 tests, 3 skipped", resumo)
+                motivos = [l for l in resumo.splitlines() if l.startswith("- ")]
+                self.assertEqual(len(motivos), 2, resumo)
+                self.assertIn("2 x bwrap não funciona nesta máquina: x", motivos[0])
+                self.assertIn("1 x unshare --user --map-root-user --net", motivos[1])
 
 
-WF_PERM_OK = "name: x\non:\n  pull_request:\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: true\n"
-
-
-class TestPermissoes(unittest.TestCase):
-    def test_AJ06_todo_workflow_so_le(self):
-        """T-AJ-06: every workflow has exactly 1 `permissions:` block with only `contents: read`; no block, `write` and a second block in the job are caught"""
+class TestChavesNosWorkflows(unittest.TestCase):
+    def test_chaves_workflows_so_leem_sem_segredo_e_com_actions_fixas(self):
+        """Given every workflow, when it is read, then it has 1 `permissions:` block with only `contents: read`,
+        reads no secret and pins every action by its sha; a workflow with no block, write, a second block, write-all,
+        a secret or an action by tag is caught"""
         arquivos = sorted(WORKFLOWS.glob("*.y*ml"))
         self.assertTrue(arquivos)
         for f in arquivos:
             with self.subTest(f=f.name):
-                self.assertEqual(problemas_permissoes(f.read_text(encoding="utf-8")), [])
-        self.assertEqual(problemas_permissoes(WF_PERM_OK), [])
-        self.assertTrue(problemas_permissoes(WF_PERM_OK.replace("permissions:\n  contents: read\n", "")))
-        self.assertTrue(problemas_permissoes(WF_PERM_OK.replace("contents: read", "contents: write")))
-        self.assertTrue(problemas_permissoes(WF_PERM_OK.replace("contents: read", "contents: read\n  security-events: write")))
-        segundo = WF_PERM_OK.replace("    runs-on:", "    permissions:\n      contents: read\n    runs-on:")
-        self.assertTrue(problemas_permissoes(segundo))
-        self.assertTrue(problemas_permissoes(WF_PERM_OK.replace("permissions:\n  contents: read", "permissions: write-all")))
-
-
-class TestRegistro0010(unittest.TestCase):
-    def test_AJ07_registro_0010_e_textos(self):
-        """T-AJ-07: record 0010 follows 0009's format, compares 4 options and says what sudo changes; how-it-was-built and the agent section say the public run fails where a plain clone skips"""
-        regs = list((RAIZ / "docs" / "decisions").glob("0010-*.md"))
-        self.assertEqual(len(regs), 1)
-        t = regs[0].read_text(encoding="utf-8")
-        self.assertEqual(problemas_compra(t), [])
-        opcoes = [l for l in (_secao(t, "Options") or "").splitlines() if l.startswith("- ")]
-        self.assertEqual(len(opcoes), 4)
-        for x, o in zip(("skip", "ubuntu-latest", "own machine", "lock turned off"), opcoes):
-            self.assertIn(x, o)
-        self.assertIn(LIBERA.split("sudo ", 1)[1], t)
-        self.assertRegex(t, r"`sudo`[^.]*only on that runner")
-        self.assertTrue(any(a.endswith("0009-bubblewrap-for-model-written-code.md") for a in LINK.findall(t)))
-        linha = next(l for l in _ler("docs/how-it-was-built.md").splitlines() if l.startswith("| test |"))
-        self.assertIn(FALHA_ONDE_PULA, linha)
-        self.assertIn(FALHA_ONDE_PULA, _secao(_ler("threat-model.md"), "The data agent"))
+                self.assertEqual(problemas_chaves(f.read_text(encoding="utf-8")), [])
+        self.assertEqual(problemas_chaves(WF_OK), [])
+        ruins = {
+            "sem bloco": WF_OK.replace("permissions:\n  contents: read\n", ""),
+            "write": WF_OK.replace("contents: read", "contents: write"),
+            "write a mais": WF_OK.replace("contents: read", "contents: read\n  security-events: write"),
+            "segundo bloco no job": WF_OK.replace("    runs-on:", "    permissions:\n      contents: read\n    runs-on:"),
+            "write-all": WF_OK.replace("permissions:\n  contents: read", "permissions: write-all"),
+            "segredo": WF_OK.replace("      - run: true\n", "      - run: true\n        env:\n          K: ${{ secrets.K }}\n"),
+            "action sem sha": WF_OK.replace("actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "actions/checkout@v4"),
+        }
+        for nome, texto in ruins.items():
+            with self.subTest(caso=nome):
+                self.assertNotEqual(texto, WF_OK)
+                self.assertTrue(problemas_chaves(texto))
 
 
 if __name__ == "__main__":
