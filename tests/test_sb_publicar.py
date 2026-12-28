@@ -165,5 +165,58 @@ class Ignorados(unittest.TestCase):
         self.assertEqual(r.stdout, "")
 
 
+def _ler(nome):
+    return (RAIZ / nome).read_text(encoding="utf-8")
+
+
+ANTIGAS = {  # file: sentences that were false for the data agent and must not come back
+    "README.md": ("They read three variables from the process environment, and nothing else:",),
+    "NOTICE.md": ("Models named in this package, with the license on the model card",),
+    "threat-model.md": ("every file named below is in that commit", "the key is read only from the process environment"),
+    "docs/plans/sandbox.md": ("The paid runs, which wait for their own go.",),
+}
+COMPARATIVO = "The comparison between the real models is not published here: it waits for more data."
+
+
+class TextosPublicos(unittest.TestCase):
+    def test_SB70_frases_antigas_nao_voltam(self):
+        """T-SB-70: the old sentences of README.md:147, NOTICE.md:3, threat-model.md:3 and 13 and docs/plans/sandbox.md:34 are gone"""
+        for nome, frases in ANTIGAS.items():
+            texto = _ler(nome)
+            for f in frases:
+                self.assertNotIn(f, texto, nome)
+
+    def test_SB71_textos_novos_dizem_o_que_o_agente_faz(self):
+        """T-SB-71: the README names the agent's key file and its 0600 mode, the threat model dates the re-read of the data agent and names its key file in row 5, and NOTICE limits the license table to the search lab"""
+        readme, tm, notice = _ler("README.md"), _ler("threat-model.md"), _ler("NOTICE.md")
+        for trecho in ("AGENTE_CHAVE_<APELIDO>_ARQUIVO", "0600", ".chave", "--pedir-chaves", "modelos_agente.py"):
+            self.assertIn(trecho, readme)
+        linha3 = tm.splitlines()[2]
+        self.assertIn("data agent", linha3)
+        self.assertIn("2026-12-28", linha3)
+        linha5 = next(l for l in tm.splitlines() if l.startswith("| 5 | secrets |"))
+        self.assertIn("AGENTE_CHAVE_<APELIDO>_ARQUIVO", linha5)
+        self.assertIn("modelos_agente.py", linha5)
+        self.assertIn("search lab", notice.splitlines()[2])
+        self.assertIn("has no sandbox", _ler("docs/overview.md"))
+        self.assertIn("the search lab has no sandbox", _ler("docs/overview.md"))
+        self.assertIn("falta de sandbox no lab de busca", _ler("docs/resumo.md"))
+
+    def test_SB72_frase_do_comparativo_uma_vez_sem_numero(self):
+        """T-SB-72: the README says once that the comparison of the real models is not published, with 0 numbers, 0 winner and 0 costs"""
+        readme = _ler("README.md")
+        self.assertEqual(readme.count(COMPARATIVO), 1)
+        self.assertIsNone(re.search(r"\d", COMPARATIVO))
+        self.assertIsNone(re.search(r"(?i)winner|vencedor|US\$", COMPARATIVO))
+
+    def test_SB73_md_sem_pacote_7_nem_esforco(self):
+        """T-SB-73: no `.md` of the repository mentions the reasoning comparison option or a later package"""
+        for md in sorted(RAIZ.rglob("*.md")):
+            if {".git", ".venv", "modelos", "indices"} & set(md.relative_to(RAIZ).parts):
+                continue
+            texto = md.read_text(encoding="utf-8")
+            self.assertIsNone(re.search(r"--comparar-esforco|(?i:package[- ]7|pacote 7)", texto), str(md.relative_to(RAIZ)))
+
+
 if __name__ == "__main__":
     unittest.main()

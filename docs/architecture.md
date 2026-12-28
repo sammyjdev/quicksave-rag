@@ -32,7 +32,7 @@ A second path, apart from the search lab, answers one question about two data fi
 | module | what it does | test that covers it |
 |---|---|---|
 | `agente_dados.py` | data agent: one question, code from a model, run in the sandbox, a checked value on the screen | tests/test_sb_s1.py, tests/test_sb_s3.py |
-| `api_braco.py` | API client: the only module that talks to the network; address and key come only from the environment | tests/test_cp_s3.py |
+| `api_braco.py` | API client: the only module that talks to the network; for the search commands, address and key come only from the environment; the data agent passes it the key read from its file | tests/test_cp_s3.py |
 | `api_r2.py` | round 2: API smoke test, indexing through the API with a cache, and the embedding arms | tests/test_r2_s3.py |
 | `avaliacao.py` | `indexar` and `avaliar` on the development split | tests/test_s4_vetor.py |
 | `busca.py` | passage cutting (page, fixed, section), keyword search and per-page metrics | tests/test_s3_busca.py |
@@ -85,6 +85,6 @@ The rule for this table is checked by [tests/test_docs.py](../tests/test_docs.py
 
 ## What this design does not do
 
-- It does not isolate the process, except the PDF reader (see [isolation.md](isolation.md)): the lab runs with the rights of its user. The [threat model](../threat-model.md) lists this and seven other layers, with what each one shows and what it does not.
+- It does not isolate the process, except the PDF reader (see [isolation.md](isolation.md)) and the code a model writes for the data agent (see the [threat model](../threat-model.md#the-data-agent)): the lab runs with the rights of its user. The [threat model](../threat-model.md) lists this and seven other layers, with what each one shows and what it does not.
 - It keeps no log of which passages were retrieved for each question.
 - It runs on one machine, one command at a time; nothing here was built to serve users.

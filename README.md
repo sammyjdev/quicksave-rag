@@ -63,7 +63,7 @@ Laboratório pequeno de busca com resposta citada. A rodada 1, só com modelos l
 
 ## Running the tests
 
-Python 3.12 on Linux. The tests use fake data in temporary folders and open no connection.
+Python 3.12 on Linux. The tests use fake data in temporary folders and open no connection outside the machine.
 
 ```sh
 git clone <repo-url> lab
@@ -125,7 +125,7 @@ código que calculou a resposta (rodou no sandbox: sem rede, sem chave, sem arqu
 ...
 ```
 
-`comparar-modelos --ensaio --saida <folder>` runs the 20-question comparison of the 5 models with fake senders and fictitious prices: it opens no connection, spends nothing, prints `ENSAIO: nenhum modelo real` first and writes `comparacao.md` in the folder. A run with real models needs `--rodada fumaca|completa`, `--livro` and `--precos`, and spends money; it is not part of this repository's tests.
+`comparar-modelos --ensaio --saida <folder>` runs the 20-question comparison of the 5 models with fake senders and fictitious prices: it opens no connection, spends nothing, prints `ENSAIO: nenhum modelo real` first and writes `comparacao.md` in the folder. A run with real models needs `--rodada fumaca|completa`, `--livro` and `--precos`, and spends money; it is not part of this repository's tests. The comparison between the real models is not published here: it waits for more data.
 
 ```sh
 .venv/bin/python -I lab.py comparar-modelos --ensaio --saida /tmp/ensaio
@@ -144,17 +144,17 @@ Where `bwrap` does not work, both commands exit with code 6 before a model is as
 
 Only the commands that call the API need it: `fumaca-api`, `indexar-api`, `chunk-llm`, `avaliar-r2 --braco emb:...|rr:...|llm:...`, `final-r2` (API arms only), `lat-s1` to `lat-s5`, `avaliar-lat` and `final-lat`. `estimar --slice S3|S4|S5|S6` prints the estimate per arm and calls nothing.
 
-They read three variables from the process environment, and nothing else:
+These search commands read three variables from the process environment. The data agent reads its key from the file named in `AGENTE_CHAVE_<APELIDO>_ARQUIVO`, with mode 0600, kept outside the repository under a name ending in `.chave`, or asks for it with `--pedir-chaves`; `modelos_agente.py` reads it. The search commands read:
 
 - `LAB_API_BASE`: the base address of an OpenAI-compatible API. It must start with `https://`. The code appends `/openai/embeddings` and `/openai/chat/completions` to it, so give the base without those paths.
 - `LAB_API_KEY`: the key, sent only in the `Authorization: Bearer` header.
 - `LAB_LLM_MODELO`: the id of the chat model, needed by `chunk-llm` and `fumaca-api`.
 
-If one is missing, or the address does not start with `https://`, `lab.py` exits with code 2, names the variable and opens no connection. Set the key in the environment of one command only. Never `echo` it, never run with `set -x`, never pass it as an argument and never write it to a file.
+If one is missing, or the address does not start with `https://`, `lab.py` exits with code 2, names the variable and opens no connection. For the search commands, set the key in the environment of one command only. Never `echo` it, never run with `set -x`, never pass it as an argument and never write it to a file.
 
 ## Spend limits
 
-The limits live in `metas.json` and are read again before every call: commands on the development split stop at US$ 0.60, a round stops at US$ 0.80, and the ceiling is US$ 1.00. The ledger `gasto.jsonl` only gets new lines, under a lock.
+The limits live in `metas.json` and are read again before every call: commands on the development split stop at US$ 0.60, a round stops at US$ 0.80, and the ceiling is US$ 1.00. The data agent has its own ceiling of US$ 0.80, set in `modelos_agente.py`. The ledger `gasto.jsonl` only gets new lines, under a lock.
 
 ## Spend report
 
@@ -237,7 +237,7 @@ Somente leitura: 0 alertas, 0 ações
 
 ## Prices
 
-Each paid command reads its price file (`precos-r2.json`, or `precos-lat.json` for the latency commands) from `tools/lab-rag/`. A model whose `acessado_em` is not today's date makes the command exit with code 4 before any call. The example below is fictitious: the models, prices and address are invented.
+Each paid search command reads its price file (`precos-r2.json`, or `precos-lat.json` for the latency commands) from `tools/lab-rag/`. A model whose `acessado_em` is not today's date makes the command exit with code 4 before any call. The example below is fictitious: the models, prices and address are invented.
 
 ```json
 {"modelos": {

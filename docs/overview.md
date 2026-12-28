@@ -20,7 +20,7 @@ Each number has its count, split and date in [numbers.md](../numbers.md).
 - Targets and spend limits were written down before anything was measured.
 - Every paid call is estimated, checked against three spend limits and recorded in a ledger that only grows. This is FinOps (keeping the cost of a system visible and inside a limit decided in advance).
 - A run registry chains each line to the one before it, and a gate compares a new run with the last accepted one.
-- A threat model lists what the lab does not protect against, starting with the fact that it has no sandbox (a boundary that stops a program from reaching the rest of the machine).
+- A threat model lists what the lab does not protect against, starting with the fact that the search lab has no sandbox (a boundary that stops a program from reaching the rest of the machine).
 
 ## Where to go next
 
