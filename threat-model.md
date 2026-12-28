@@ -45,4 +45,18 @@ That holds for the whole search lab: the commands that read PDFs, build indexes,
 - The provider reads the question: the question, the column names, the code and the error type go to the model provider.
 - Up to 16 bits per correction chosen by the code: when a run fails, the name of the error and its line go back to the model, so code that fails on purpose can pass a little of what it read. The line is sent only when it falls inside the code sent, of up to 3,000 bytes: 17 names times at most 3,001 lines stays under 16 bits.
 
+## OWASP map
+
+The data agent against the OWASP items closest to it: the Top 10 for LLM Applications (LLM) and the Top 10 for Agentic Applications (ASI). Each row says what limits the risk here, the tests that show it and what is missing.
+
+| OWASP item | what limits it here | test | what is missing |
+| --- | --- | --- | --- |
+| LLM06 Excessive Agency | one task only; the program sees two data files, with no network, no key and no file of the user | T-SB-12, T-SB-13, T-SB-14, T-SB-18 | no person approves the code before it runs |
+| LLM10 Unbounded Consumption | 3 attempts, 2,000 output tokens, 10,000 bytes per request, worst case checked against US$ 0.80 before the first send; limits of time and memory | T-SB-16, T-SB-24, T-SB-25, T-SB-36, T-SB-38 | the ceiling counts one ledger file; another file starts from zero |
+| ASI05 Unexpected Code Execution | the code runs inside `bwrap`, with 0 capabilities, no new process and nothing left at the end | T-SB-15, T-SB-17, T-SB-18, T-SB-19 | no check of the code before it runs, no filter of system calls, and the code is shown on the screen but not kept |
+
+## When to read it again
+
+Read this page again when a change touches `sandbox_codigo.py`, `modelos_agente.py`, `agente_dados.py`, `leitor_isolado.py`, `api_braco.py`, `gasto.py`, `ram.py`, `reproducao.py`, `ingest.py`, `registro.py` or the test workflow, or when the code gets a new way out to the network.
+
 Resumo em português: oito camadas, uma tem, seis são parciais e uma não tem. A página diz o que cada arquivo mostra e em que condição; não afirma proteção.
