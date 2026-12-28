@@ -23,7 +23,7 @@ That holds for the whole search lab: the commands that read PDFs, build indexes,
 
 ## The data agent
 
-`perguntar` and `comparar-modelos` ask a model for a short Python program that answers one question about two data files. The program runs inside `bwrap`, started by [sandbox_codigo.py](sandbox_codigo.py) with one fixed command line; the main program, which holds the key and talks to the provider, runs outside it. Each barrier has 1 test, and each test has a control that shows it would fail without the barrier. Where `bwrap` does not work, the commands exit with code 6 and these tests are skipped with the reason.
+`perguntar` and `comparar-modelos` ask a model for a short Python program that answers one question about two data files. The program runs inside `bwrap`, started by [sandbox_codigo.py](sandbox_codigo.py) with one fixed command line; the main program, which holds the key and talks to the provider, runs outside it. Each barrier has 1 test, and each test has a control that shows it would fail without the barrier. Where `bwrap` does not work, the commands exit with code 6 and these tests are skipped with the reason. The public test run fails where a plain clone skips: it sets `EXIGE_SANDBOX=1`, so a barrier test that cannot run is a failure there, and any skipped test turns the run red ([record 0010](docs/decisions/0010-barrier-tests-on-the-hosted-runner.md)).
 
 | barrier | test | what it does not hold |
 | --- | --- | --- |
