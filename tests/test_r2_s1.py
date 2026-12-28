@@ -419,8 +419,11 @@ class TestComumR2(unittest.TestCase):
                     self.assertNotIn("api_braco", mods, f.name)
 
     def test_T85_AC25_sem_pacote_novo_e_sem_nome_do_arquivo_de_respostas_final(self):
-        """T-85: requirements.txt unchanged since round 1; no source names `s5-respostas-final.jsonl` except round-1 `s5.py`"""
-        sha = hashlib.sha256((RAIZ / "requirements.txt").read_bytes()).hexdigest()
+        """T-85: requirements.txt unchanged since round 1 except the pypdf line; no source names `s5-respostas-final.jsonl` except round-1 `s5.py`"""
+        req = (RAIZ / "requirements.txt").read_bytes()
+        self.assertEqual(req.count(b"\npypdf==7.4.2\n"), 1)
+        # with the pypdf line swapped back, the file is the one round 1 pinned
+        sha = hashlib.sha256(req.replace(b"\npypdf==7.4.2\n", b"\npypdf==5.1.0\n")).hexdigest()
         self.assertEqual(sha, "87fdf6751baa0190ea41f5942a33e47cac6156e3b1f4d775510ac03660d2aec1")
         novos = ["gasto.py", "estimar.py", "metas_r2.py", "api_braco.py"]
         for n in novos:

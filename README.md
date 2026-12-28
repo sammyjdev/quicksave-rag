@@ -79,7 +79,7 @@ One test is skipped when `unshare` cannot cut the network of a child process.
 
 This repository holds the code and its tests only: no corpus, indexes, weights or run records are included. The tests need none of them.
 
-`modelos/MODELOS.md` is in Portuguese because the code reads it: it is the table of the local models, their pinned revisions and the sha256 of their weights. The first line of `requirements.txt` is a Portuguese comment about the CPU index for torch; that file is kept byte for byte as the lab pinned it.
+`modelos/MODELOS.md` is in Portuguese because the code reads it: it is the table of the local models, their pinned revisions and the sha256 of their weights. The first line of `requirements.txt` is a Portuguese comment about the CPU index for torch; that file is as the lab pinned it, except for one line: `pypdf` went from 5.1.0 to 7.4.2 because of published advisories. The retrieval numbers were measured on text read with 5.1.0 and were not measured again; in a private comparison of 767 pages, the two versions gave different text on 682.
 
 ## Folder layout
 
