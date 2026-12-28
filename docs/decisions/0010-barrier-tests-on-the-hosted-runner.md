@@ -53,4 +53,5 @@ Run the barrier tests on the GitHub runner with the lock turned off. `sudo` chan
 
 - [.github/workflows/tests.yml](../../.github/workflows/tests.yml), [tests/resumo_ci.py](../../tests/resumo_ci.py) and [tests/test_aj_s1.py](../../tests/test_aj_s1.py).
 - Record [0009](0009-bubblewrap-for-model-written-code.md), unchanged.
+- The test ids T-AJ-01 to T-AJ-14 named in the commit messages of this change were removed in the later test cut; four tests named for what they protect took their place, and the history was not rewritten.
 - The block on the runner and the way out by `sysctl`: https://github.com/actions/runner-images/issues/10443, read on 2026-12-28.
