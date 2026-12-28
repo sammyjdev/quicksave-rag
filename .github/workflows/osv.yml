@@ -1,0 +1,62 @@
+name: osv
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # every Monday, so a new advisory on a version pinned here turns this red with no change in the repo
+    - cron: "17 6 * * 1"
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # the program is downloaded, not the ready-made action, because that action asks to write alerts and this job only reads
+      - name: Download osv-scanner 2.8.1 and check its sha256
+        shell: bash
+        run: |
+          curl -fsSL -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          echo "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f  osv-scanner" | sha256sum -c -
+          chmod +x osv-scanner
+      # uv writes the full list of packages pip would install, the ones each listed package pulls in included
+      - name: Download uv 0.13.10 and check its sha256
+        shell: bash
+        run: |
+          curl -fsSL -o uv.tar.gz https://github.com/astral-sh/uv/releases/download/0.13.10/uv-x86_64-unknown-linux-gnu.tar.gz
+          echo "bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c  uv.tar.gz" | sha256sum -c -
+          tar -xzf uv.tar.gz --strip-components=1 uv-x86_64-unknown-linux-gnu/uv
+      # torch comes from the PyTorch CPU index and every other package from PyPI, never one index standing in for the other
+      - name: Lock both requirement files
+        shell: bash
+        run: |
+          ./uv pip compile requirements.txt --python-version 3.12 --python-platform x86_64-manylinux_2_28 --torch-backend cpu --no-progress -o pylock.toml
+          ./uv pip compile requirements-test.txt --python-version 3.12 --python-platform x86_64-manylinux_2_28 --no-progress -o pylock.test.toml
+      # a package the list leaves out would still be installed, so the scan below would miss nothing only if the two match
+      - name: Check each lock holds the same name==version set as its requirement file
+        shell: bash
+        run: |
+          python3 -I - <<'EOF'
+          import re, sys, tomllib
+          def nome(n):
+              return re.sub(r"[-_.]+", "-", n).lower()
+          erro = 0
+          for lista, lock in (("requirements.txt", "pylock.toml"), ("requirements-test.txt", "pylock.test.toml")):
+              pedidos = {(nome(n), v) for n, v in re.findall(r"(?m)^([A-Za-z0-9][\w.-]*)==(\S+)", open(lista, encoding="utf-8").read())}
+              with open(lock, "rb") as f:
+                  travados = {(nome(p["name"]), p["version"]) for p in tomllib.load(f)["packages"]}
+              if pedidos != travados:
+                  erro = 1
+                  print(f"{lock} and {lista} differ: only in the lock {sorted(travados - pedidos)}, only in the list {sorted(pedidos - travados)}")
+              else:
+                  print(f"{lock}: {len(travados)} packages, the same as {lista}")
+          sys.exit(erro)
+          EOF
+      # exits 1 on an advisory not accepted in osv-scanner.toml, and 127 or more when the scan itself fails
+      - name: Look for advisories in both locks
+        shell: bash
+        run: ./osv-scanner scan source --config=osv-scanner.toml --lockfile=pylock.toml --lockfile=pylock.test.toml

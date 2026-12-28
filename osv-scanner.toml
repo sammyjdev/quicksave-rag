@@ -1,0 +1,38 @@
+# Advisories accepted in writing until 2027-03-31; after that date the osv workflow turns red on them again.
+
+# setuptools 78.1.0
+[[IgnoredVulns]]
+id = "GHSA-5rjg-fvgr-3xxf"
+effectiveUntil = 2027-03-31
+reason = "Installed only because torch asks for it; no code here calls it to download, build or install a package."
+
+[[IgnoredVulns]]
+id = "GHSA-h35f-9h28-mq5c"
+effectiveUntil = 2027-03-31
+reason = "Installed only because torch asks for it; no code here calls it to download, build or install a package."
+
+[[IgnoredVulns]]
+id = "GHSA-xmj3-9gf7-h52w"
+effectiveUntil = 2027-03-31
+reason = "Installed only because torch asks for it; no code here calls it to download, build or install a package."
+
+# torch 2.9.1
+[[IgnoredVulns]]
+id = "GHSA-63cw-57p8-fm3p"
+effectiveUntil = 2027-03-31
+reason = "The lab loads only weights whose sha256 is in modelos/MODELOS.md; a newer torch needs the local numbers measured again."
+
+[[IgnoredVulns]]
+id = "GHSA-qfhq-4f3w-5fph"
+effectiveUntil = 2027-03-31
+reason = "The lab loads only weights whose sha256 is in modelos/MODELOS.md; a newer torch needs the local numbers measured again."
+
+[[IgnoredVulns]]
+id = "GHSA-rrmf-rvhw-rf47"
+effectiveUntil = 2027-03-31
+reason = "The lab loads only weights whose sha256 is in modelos/MODELOS.md; a newer torch needs the local numbers measured again."
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-139"
+effectiveUntil = 2027-03-31
+reason = "The lab loads only weights whose sha256 is in modelos/MODELOS.md; a newer torch needs the local numbers measured again."
