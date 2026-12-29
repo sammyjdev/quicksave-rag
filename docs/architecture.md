@@ -45,6 +45,7 @@ Every call that costs money goes through the spend guard before it reaches the n
 | `gitcheck.py` | git state read from the files of `.git`, without running git | tests/test_s5_resposta.py |
 | `ingest.py` | PDF ingestion, only for documents whose license is recorded | tests/test_s1_ingestao.py |
 | `lab.py` | command line: reads arguments and calls the modules | tests/test_cp_s4.py |
+| `leitor_isolado.py` | reads one PDF in a child process with limits on memory, CPU, wall clock, file writes and output, and checks its output | tests/test_li_s5.py |
 | `metas.py` | round 1 targets, fixed before measuring | tests/test_mv_s1.py |
 | `metas_arquivo.py` | reads one section of `metas.json` | tests/test_mv_s1.py |
 | `metas_lat.py` | targets and limits of the latency round | tests/test_lat_s1.py |
@@ -76,6 +77,6 @@ The rule for this table is checked by [tests/test_docs.py](../tests/test_docs.py
 
 ## What this design does not do
 
-- It does not isolate the process: the lab runs with the rights of its user. The [threat model](../threat-model.md) lists this and seven other layers, with what each one shows and what it does not.
+- It does not isolate the process, except the PDF reader (see [isolation.md](isolation.md)): the lab runs with the rights of its user. The [threat model](../threat-model.md) lists this and seven other layers, with what each one shows and what it does not.
 - It keeps no log of which passages were retrieved for each question.
 - It runs on one machine, one command at a time; nothing here was built to serve users.

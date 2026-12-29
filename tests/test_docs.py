@@ -662,6 +662,99 @@ class TestDocsOperacao(unittest.TestCase):
         self.assertTrue(problemas_aiops(ok.replace("no model", "a model")))
 
 
+LEITURA_AMEACAS = "Reading: 1 has, 6 partial, 1 has not."
+O_QUE_O_FILHO_AINDA_TEM = ("network", "files of the same user", "credential", "kernel")
+
+
+def problemas_ameacas(texto):
+    """The threat model: the reading line unchanged, layer 1 still `has not`, the states 1 has, 6 partial, 1 has not,
+    and rows 4, 5 and 6 naming the PDF child, what it limits and what it still has."""
+    p = [] if LEITURA_AMEACAS in texto else ["linha Reading mudou"]
+    linhas = {}
+    for l in texto.splitlines():
+        c = _celulas(l) if l.lstrip().startswith("|") else []
+        if len(c) == 7 and c[0].isdigit():
+            linhas[int(c[0])] = c
+    estados = sorted(c[2] for c in linhas.values())
+    if estados != sorted(["has", "has not"] + ["partial"] * 6):
+        p.append(f"estados: {estados}")
+    if linhas.get(1, [None] * 3)[2] != "has not":
+        p.append("camada 1 não está em has not")
+    for n in (4, 5, 6):
+        c = linhas.get(n)
+        if c is None:
+            p.append(f"falta a linha {n}")
+            continue
+        if "leitor_isolado.py" not in c[5] or not re.search(r"T-LI-\d\d", c[6]):
+            p.append(f"linha {n}: sem leitor_isolado.py e T-LI")
+        if "child" not in c[3]:
+            p.append(f"linha {n}: não diz o que o filho faz")
+    baixo = " ".join(" ".join(linhas.get(n, [])) for n in (4, 5, 6)).lower()
+    p += [f"não diz que o filho ainda tem: {x}" for x in O_QUE_O_FILHO_AINDA_TEM if x not in baixo]
+    return p
+
+
+def problemas_isolamento(texto):
+    """The isolation page: 1 table of limit, test and what it does not contain, each row naming a T-LI test; the sentence
+    that the tests are limit tests, not attack tests; links to the code and its test; what the child still has."""
+    p = []
+    achou = False
+    cab = None
+    for l in texto.splitlines():
+        if not l.lstrip().startswith("|"):
+            cab = None
+            continue
+        c = _celulas(l)
+        if cab is None:
+            cab = [x.lower() for x in c]
+            if cab == ["limit", "test", "what it does not contain"]:
+                achou = True
+            continue
+        if cab == ["limit", "test", "what it does not contain"] and not set("".join(c)) <= set("-: "):
+            if not re.search(r"T-LI-\d\d", c[1]):
+                p.append(f"limite sem teste: {l.strip()}")
+    if not achou:
+        p.append("sem tabela limit, test, what it does not contain")
+    if "limit tests, not attack tests" not in texto:
+        p.append("falta: limit tests, not attack tests")
+    alvos = LINK.findall(texto)
+    for a in ("../leitor_isolado.py", "../tests/test_li_s5.py"):
+        if a not in alvos:
+            p.append(f"sem link: {a}")
+    baixo = texto.lower()
+    p += [f"não diz que o filho ainda tem: {x}" for x in O_QUE_O_FILHO_AINDA_TEM if x not in baixo]
+    return p
+
+
+class TestDocsIsolamento(unittest.TestCase):
+    def test_VT31_modelo_de_ameacas(self):
+        """T-VT-31: the threat model keeps its reading and layer 1, and rows 4, 5 and 6 name the PDF child and what it still has"""
+        self.assertEqual(problemas_ameacas(_ler("threat-model.md")), [])
+
+    def test_VT32_pagina_de_isolamento(self):
+        """T-VT-32: `docs/isolation.md` follows its rules, record 0008 compares the child with Modal, E2B and gVisor and says when to buy, and the step has a plan page"""
+        self.assertEqual(problemas_isolamento(_ler("docs/isolation.md")), [])
+        regs = list((RAIZ / "docs" / "decisions").glob("0008-*.md"))
+        self.assertEqual(len(regs), 1)
+        t = regs[0].read_text(encoding="utf-8")
+        for frase in ("Modal", "E2B", "gVisor", "code from third parties", "documents from strangers"):
+            self.assertIn(frase, t)
+        self.assertTrue((RAIZ / "docs" / "plans" / "isolation.md").exists())
+
+    def test_VT33_ameacas_e_isolamento_errados(self):
+        """T-VT-33: a changed reading line, layer 1 moved to partial, a row without the child, a missing "kernel" or an isolation page without the limit-test sentence is caught"""
+        tm = _ler("threat-model.md")
+        self.assertEqual(problemas_ameacas(tm), [])
+        self.assertIn("linha Reading mudou", problemas_ameacas(tm.replace(LEITURA_AMEACAS, "Reading: 2 has, 5 partial, 1 has not.")))
+        self.assertTrue(problemas_ameacas(tm.replace("| 1 | process | has not |", "| 1 | process | partial |")))
+        self.assertTrue(problemas_ameacas(tm.replace("kernel", "core")))
+        self.assertTrue(problemas_ameacas(tm.replace("leitor_isolado.py", "ingest.py")))
+        iso = _ler("docs/isolation.md")
+        self.assertEqual(problemas_isolamento(iso), [])
+        self.assertIn("falta: limit tests, not attack tests", problemas_isolamento(iso.replace("limit tests, not attack tests", "tests")))
+        self.assertTrue(problemas_isolamento(iso.replace("T-LI-03", "none")))
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -12,6 +12,31 @@ def linha(doc, pdf_bytes, lic="CC-BY-4.0", url="https://x.invalid/SRD_CC_v5.1.pd
 
 MUITAS = [PAGS[0]] + [f"Pagina numero {i} com texto suficiente para contar." for i in range(2, 31)]
 
+PROIBIDOS = {"socket", "urllib", "http", "requests", "httpx", "subprocess", "axon", "gnomon"}
+# latency round: `escolher-lat` commits `escolha-lat.json` with `git`; the PDF reader runs pypdf in a limited child
+SUBPROCESS_PERMITIDO = {"final_lat.py", "leitor_isolado.py"}
+
+
+def problemas_imports(nome, fonte):
+    """Forbidden imports and calls in one source file (T-13)."""
+    import ast
+    p = []
+    proibidos = PROIBIDOS - ({"subprocess"} if nome in SUBPROCESS_PERMITIDO else set())
+    for n in ast.walk(ast.parse(fonte)):
+        if isinstance(n, ast.Import):
+            mods = [a.name.split(".")[0] for a in n.names]
+        elif isinstance(n, ast.ImportFrom):
+            mods = [(n.module or "").split(".")[0]]
+        else:
+            mods = []
+        p += [f"import {m}" for m in mods if m in proibidos]
+        if isinstance(n, ast.Call):
+            chamada = n.func.id if isinstance(n.func, ast.Name) else getattr(n.func, "attr", "")
+            if chamada in {"eval", "exec", "system"}:
+                p.append(f"chamada {chamada}")
+    return p
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -174,26 +199,12 @@ class TestNormalizacao(unittest.TestCase):
 
 class TestComum(unittest.TestCase):
     def test_T13_AC24_fontes_sem_rede_nem_subprocess(self):
-        """T-13: sources import no network/subprocess/axon/gnomon, no eval/exec/os.system"""
-        import ast
-        proibidos = {"socket", "urllib", "http", "requests", "httpx", "subprocess", "axon", "gnomon"}
+        """T-13: sources import no network/subprocess/axon/gnomon, no eval/exec/os.system; `subprocess` only in final_lat.py and leitor_isolado.py"""
         raiz = Path(__file__).resolve().parent.parent
         for f in raiz.glob("*.py"):
             if f.name == "api_braco.py":
                 continue
-            t = ast.parse(f.read_text(encoding="utf-8"))
-            for n in ast.walk(t):
-                if isinstance(n, ast.Import):
-                    mods = [a.name.split(".")[0] for a in n.names]
-                elif isinstance(n, ast.ImportFrom):
-                    mods = [(n.module or "").split(".")[0]]
-                else:
-                    mods = []
-                # latency round: `escolher-lat` commits `escolha-lat.json` with `git`; subprocess only in final_lat.py
-                self.assertFalse(set(mods) & (proibidos - ({"subprocess"} if f.name == "final_lat.py" else set())), f"{f.name}: {mods}")
-                if isinstance(n, ast.Call):
-                    nome = n.func.id if isinstance(n.func, ast.Name) else getattr(n.func, "attr", "")
-                    self.assertNotIn(nome, {"eval", "exec", "system"}, f.name)
+            self.assertEqual(problemas_imports(f.name, f.read_text(encoding="utf-8")), [], f.name)
 
     def test_T14_AC24_sem_rede_no_gate(self):
         """T-14: socket.connect raises under the Gate"""

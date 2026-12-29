@@ -105,6 +105,8 @@ Run as `.venv/bin/python -I lab.py <command> [options]`. In a clean clone, with 
 
 With `--base` pointing at a folder that lacks the data, every command exits with code 2 and a message that names what is missing (`erro: ...`), before any connection. The one exception is `conferir-registro`, which reports an empty registry and exits with code 0.
 
+`ingerir` reads each PDF in a child process with limits on memory, CPU, wall clock, file writes and output, and with only `LANG` in its environment. If the child stops at a limit, crashes or returns output of the wrong shape, `ingerir` exits with code 2, prints `erro: <file>: leitor parou (<reason>)` and writes no file. What the child limits and what it still has: [docs/isolation.md](docs/isolation.md).
+
 ## API contract
 
 Only the commands that call the API need it: `fumaca-api`, `indexar-api`, `chunk-llm`, `avaliar-r2 --braco emb:...|rr:...|llm:...`, `final-r2` (API arms only), `lat-s1` to `lat-s5`, `avaliar-lat` and `final-lat`. `estimar --slice S3|S4|S5|S6` prints the estimate per arm and calls nothing.
@@ -251,12 +253,14 @@ The Portuguese terms that recur in commands, files and messages:
 | `gasto` | spend |
 | `indexar` | index |
 | `ingerir` | ingest |
+| `leitor parou` | the reader stopped |
 | `leitura` | reading |
 | `livro` | ledger |
 | `memória` | memory |
 | `operação` | operations |
 | `página` | page |
 | `parada` | stop limit |
+| `pdf ilegível` | unreadable PDF |
 | `pergunta`, `perguntas` | question, questions |
 | `portão` | gate |
 | `preço`, `preços` | price, prices |
@@ -270,8 +274,10 @@ The Portuguese terms that recur in commands, files and messages:
 | `revisor` | reviewer |
 | `rodada` | round |
 | `saída` | output |
+| `saída grande`, `saída inválida` | large output, invalid output |
 | `série` | series |
 | `sortear` | draw (at random) |
+| `tempo de CPU`, `tempo de relógio` | CPU time, wall-clock time |
 | `teto` | ceiling |
 | `trecho` | passage |
 | `turno parado` | stopped turn |
