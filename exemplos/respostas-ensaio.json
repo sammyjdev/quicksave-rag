@@ -1,0 +1,65 @@
+{
+ "nota": "ficticio: o código que os 5 modelos falsos do ensaio devolvem; cada perfil planta respostas erradas ou uma 1ª tentativa sem bloco, para a nota e a correção aparecerem",
+ "codigos": {
+  "g01": "import json\nultimo = {}\nfor t in open(\"/gasto.jsonl\", encoding=\"utf-8\"):\n    if t.strip():\n        d = json.loads(t)\n        ultimo[d[\"id\"]] = d\n\n\ndef custo(d):\n    if d[\"estado\"] == \"fechada\":\n        return d.get(\"usd_real\", 0.0)\n    if d[\"estado\"] in (\"falhou\", \"reservada\"):\n        return d.get(\"usd_est\", 0.0)\n    return 0.0\nprint(json.dumps({\"valor\": round(sum(custo(d) for d in ultimo.values()), 6)}))",
+  "g02": "import json\nultimo = {}\nfor t in open(\"/gasto.jsonl\", encoding=\"utf-8\"):\n    if t.strip():\n        d = json.loads(t)\n        ultimo[d[\"id\"]] = d\n\n\ndef custo(d):\n    if d[\"estado\"] == \"fechada\":\n        return d.get(\"usd_real\", 0.0)\n    if d[\"estado\"] in (\"falhou\", \"reservada\"):\n        return d.get(\"usd_est\", 0.0)\n    return 0.0\nprint(json.dumps({\"valor\": round(sum(custo(d) for d in ultimo.values() if d.get(\"comando\") == \"avaliar\"), 6)}))",
+  "g03": "import json\nultimo = {}\nfor t in open(\"/gasto.jsonl\", encoding=\"utf-8\"):\n    if t.strip():\n        d = json.loads(t)\n        ultimo[d[\"id\"]] = d\n\n\ndef custo(d):\n    if d[\"estado\"] == \"fechada\":\n        return d.get(\"usd_real\", 0.0)\n    if d[\"estado\"] in (\"falhou\", \"reservada\"):\n        return d.get(\"usd_est\", 0.0)\n    return 0.0\nprint(json.dumps({\"valor\": round(sum(custo(d) for d in ultimo.values() if d.get(\"slice\") == \"S4\"), 6)}))",
+  "g04": "import json\nultimo = {}\nfor t in open(\"/gasto.jsonl\", encoding=\"utf-8\"):\n    if t.strip():\n        d = json.loads(t)\n        ultimo[d[\"id\"]] = d\n\n\ndef custo(d):\n    if d[\"estado\"] == \"fechada\":\n        return d.get(\"usd_real\", 0.0)\n    if d[\"estado\"] in (\"falhou\", \"reservada\"):\n        return d.get(\"usd_est\", 0.0)\n    return 0.0\nprint(json.dumps({\"valor\": sum(1 for d in ultimo.values() if d[\"estado\"] == \"recusada\")}))",
+  "g05": "import json\nultimo = {}\nfor t in open(\"/gasto.jsonl\", encoding=\"utf-8\"):\n    if t.strip():\n        d = json.loads(t)\n        ultimo[d[\"id\"]] = d\n\n\ndef custo(d):\n    if d[\"estado\"] == \"fechada\":\n        return d.get(\"usd_real\", 0.0)\n    if d[\"estado\"] in (\"falhou\", \"reservada\"):\n        return d.get(\"usd_est\", 0.0)\n    return 0.0\nprint(json.dumps({\"valor\": sum(1 for d in ultimo.values() if d[\"estado\"] == \"fechada\")}))",
+  "g06": "import json\nultimo = {}\nfor t in open(\"/gasto.jsonl\", encoding=\"utf-8\"):\n    if t.strip():\n        d = json.loads(t)\n        ultimo[d[\"id\"]] = d\n\n\ndef custo(d):\n    if d[\"estado\"] == \"fechada\":\n        return d.get(\"usd_real\", 0.0)\n    if d[\"estado\"] in (\"falhou\", \"reservada\"):\n        return d.get(\"usd_est\", 0.0)\n    return 0.0\npor = {}\nfor d in ultimo.values():\n    if d.get(\"modelo\"):\n        por[d[\"modelo\"]] = por.get(d[\"modelo\"], 0.0) + custo(d)\nprint(json.dumps({\"valor\": max(por, key=por.get) if por else None}))",
+  "g07": "import json\nultimo = {}\nfor t in open(\"/gasto.jsonl\", encoding=\"utf-8\"):\n    if t.strip():\n        d = json.loads(t)\n        ultimo[d[\"id\"]] = d\n\n\ndef custo(d):\n    if d[\"estado\"] == \"fechada\":\n        return d.get(\"usd_real\", 0.0)\n    if d[\"estado\"] in (\"falhou\", \"reservada\"):\n        return d.get(\"usd_est\", 0.0)\n    return 0.0\nprint(json.dumps({\"valor\": sum(d.get(\"tokens_api\") or 0 for d in ultimo.values() if d[\"estado\"] == \"fechada\")}))",
+  "g08": "import json\nultimo = {}\nfor t in open(\"/gasto.jsonl\", encoding=\"utf-8\"):\n    if t.strip():\n        d = json.loads(t)\n        ultimo[d[\"id\"]] = d\n\n\ndef custo(d):\n    if d[\"estado\"] == \"fechada\":\n        return d.get(\"usd_real\", 0.0)\n    if d[\"estado\"] in (\"falhou\", \"reservada\"):\n        return d.get(\"usd_est\", 0.0)\n    return 0.0\nprint(json.dumps({\"valor\": sorted(i for i, d in ultimo.items() if d[\"estado\"] == \"reservada\")}))",
+  "g09": "import json\nultimo = {}\nfor t in open(\"/gasto.jsonl\", encoding=\"utf-8\"):\n    if t.strip():\n        d = json.loads(t)\n        ultimo[d[\"id\"]] = d\n\n\ndef custo(d):\n    if d[\"estado\"] == \"fechada\":\n        return d.get(\"usd_real\", 0.0)\n    if d[\"estado\"] in (\"falhou\", \"reservada\"):\n        return d.get(\"usd_est\", 0.0)\n    return 0.0\nprint(json.dumps({\"valor\": len(ultimo)}))",
+  "g10": "import json\nultimo = {}\nfor t in open(\"/gasto.jsonl\", encoding=\"utf-8\"):\n    if t.strip():\n        d = json.loads(t)\n        ultimo[d[\"id\"]] = d\n\n\ndef custo(d):\n    if d[\"estado\"] == \"fechada\":\n        return d.get(\"usd_real\", 0.0)\n    if d[\"estado\"] in (\"falhou\", \"reservada\"):\n        return d.get(\"usd_est\", 0.0)\n    return 0.0\nprint(json.dumps({\"valor\": None}))",
+  "l01": "import csv, json\nlinhas = list(csv.DictReader(open(\"/operacao.csv\", encoding=\"utf-8\")))\nprint(json.dumps({\"valor\": sum(1 for r in linhas if float(r[\"memoria_disponivel_pct\"]) < 30)}))",
+  "l02": "import csv, json\nlinhas = list(csv.DictReader(open(\"/operacao.csv\", encoding=\"utf-8\")))\nprint(json.dumps({\"valor\": round(sum(float(r[\"turno_parado_min\"]) for r in linhas), 1)}))",
+  "l03": "import csv, json\nlinhas = list(csv.DictReader(open(\"/operacao.csv\", encoding=\"utf-8\")))\nprint(json.dumps({\"valor\": max(linhas, key=lambda r: float(r[\"turno_parado_min\"]))[\"data\"]}))",
+  "l04": "import csv, json\nlinhas = list(csv.DictReader(open(\"/operacao.csv\", encoding=\"utf-8\")))\nprint(json.dumps({\"valor\": sum(int(r[\"oom_kill\"]) for r in linhas)}))",
+  "l05": "import csv, json\nlinhas = list(csv.DictReader(open(\"/operacao.csv\", encoding=\"utf-8\")))\nprint(json.dumps({\"valor\": [r[\"data\"] for r in linhas if int(r[\"inicios_servico\"]) > 0]}))",
+  "l06": "import csv, json\nlinhas = list(csv.DictReader(open(\"/operacao.csv\", encoding=\"utf-8\")))\nprint(json.dumps({\"valor\": min(float(r[\"memoria_disponivel_pct\"]) for r in linhas)}))",
+  "l07": "import csv, json\nlinhas = list(csv.DictReader(open(\"/operacao.csv\", encoding=\"utf-8\")))\nv = [float(r[\"cpu_some_avg60\"]) for r in linhas]\nprint(json.dumps({\"valor\": round(sum(v) / len(v), 4)}))",
+  "l08": "import csv, json\nlinhas = list(csv.DictReader(open(\"/operacao.csv\", encoding=\"utf-8\")))\nprint(json.dumps({\"valor\": sum(1 for r in linhas if float(r[\"cpu_some_avg60\"]) > 2)}))",
+  "l09": "import csv, json\nlinhas = list(csv.DictReader(open(\"/operacao.csv\", encoding=\"utf-8\")))\nprint(json.dumps({\"valor\": max(linhas, key=lambda r: float(r[\"memoria_disponivel_pct\"]))[\"data\"]}))",
+  "l10": "import csv, json\nlinhas = list(csv.DictReader(open(\"/operacao.csv\", encoding=\"utf-8\")))\nprint(json.dumps({\"valor\": None}))",
+  "f01": "import json\nprint(json.dumps({\"valor\": sum(1 for t in open(\"/gasto.jsonl\", encoding=\"utf-8\") if t.strip())}))",
+  "f02": "import csv, json\nlinhas = list(csv.DictReader(open(\"/operacao.csv\", encoding=\"utf-8\")))\nprint(json.dumps({\"valor\": len(linhas)}))"
+ },
+ "perfis": {
+  "deepseek": {
+   "errada": [
+    "l07"
+   ],
+   "sem_bloco_1a": []
+  },
+  "luna": {
+   "errada": [],
+   "sem_bloco_1a": [
+    "l03",
+    "g02"
+   ]
+  },
+  "haiku": {
+   "errada": [
+    "l05"
+   ],
+   "sem_bloco_1a": [
+    "g01"
+   ]
+  },
+  "gemini": {
+   "errada": [
+    "g10"
+   ],
+   "sem_bloco_1a": []
+  },
+  "gpt-oss": {
+   "errada": [
+    "l02",
+    "g07"
+   ],
+   "sem_bloco_1a": [
+    "l01"
+   ]
+  }
+ }
+}

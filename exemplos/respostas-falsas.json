@@ -1,0 +1,7 @@
+{
+  "nota": "ficticio: respostas gravadas do modelo falso; cada texto traz 1 bloco de código, que roda no sandbox",
+  "respostas": {
+    "Quanto foi gasto no total?": "Somo o custo de cada chamada pelo último estado dela no livro.\n\n```python\nimport json\n\nultimo = {}\nfor texto in open(\"/gasto.jsonl\", encoding=\"utf-8\"):\n    if texto.strip():\n        linha = json.loads(texto)\n        ultimo[linha[\"id\"]] = linha\ntotal = 0.0\nfor linha in ultimo.values():\n    if linha[\"estado\"] == \"fechada\":\n        total += linha.get(\"usd_real\", 0.0)\n    elif linha[\"estado\"] in (\"falhou\", \"reservada\"):\n        total += linha.get(\"usd_est\", 0.0)\nprint(json.dumps({\"valor\": round(total, 6)}))\n```\n",
+    "Em quantos dias a memória ficou abaixo de 30%?": "Conto os dias com memória disponível abaixo de 30%.\n\n```python\nimport csv, json\n\ndias = 0\nfor linha in csv.DictReader(open(\"/operacao.csv\", encoding=\"utf-8\")):\n    if float(linha[\"memoria_disponivel_pct\"]) < 30:\n        dias += 1\nprint(json.dumps({\"valor\": dias}))\n```\n"
+  }
+}

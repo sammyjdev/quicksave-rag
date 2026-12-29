@@ -237,12 +237,14 @@ class TestIngerir(Base):
 
 
 class TestImports(unittest.TestCase):
-    def test_LI13_subprocess_so_nos_dois_modulos(self):
-        """T-LI-13: T-13 accepts `subprocess` only in final_lat.py and leitor_isolado.py: `subprocess` in operacao.py is caught"""
+    def test_LI13_subprocess_so_nos_tres_modulos(self):
+        """T-LI-13: T-13 accepts `subprocess` only in final_lat.py, leitor_isolado.py and sandbox_codigo.py: `subprocess` in operacao.py or in the other data agent modules is caught"""
         from tests.test_s1_ingestao import problemas_imports
         self.assertEqual(problemas_imports("leitor_isolado.py", "import subprocess\n"), [])
         self.assertEqual(problemas_imports("final_lat.py", "import subprocess\n"), [])
-        self.assertEqual(problemas_imports("operacao.py", "import subprocess\n"), ["import subprocess"])
+        self.assertEqual(problemas_imports("sandbox_codigo.py", "import subprocess\n"), [])
+        for nome in ("operacao.py", "agente_dados.py", "modelos_agente.py", "comparar_modelos.py"):
+            self.assertEqual(problemas_imports(nome, "import subprocess\n"), ["import subprocess"], nome)
         self.assertEqual(problemas_imports("leitor_isolado.py", "import httpx\n"), ["import httpx"])
         self.assertEqual(problemas_imports("x.py", "from subprocess import run\n"), ["import subprocess"])
 

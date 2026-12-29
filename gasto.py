@@ -9,6 +9,20 @@ class GastoError(Exception):
     codigo = 4
 
 
+def _usd_do_livro(linha, campo):
+    """A US$ value read back from the ledger: a finite number of at least 0, else the ledger is corrupt."""
+    v = linha.get(campo, 0.0)
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise GastoError(f"livro de gasto corrompido: {campo} não é número")
+    try:
+        ok = math.isfinite(v) and v >= 0
+    except OverflowError:
+        ok = False
+    if not ok:
+        raise GastoError(f"livro de gasto corrompido: {campo} inválido")
+    return v
+
+
 def hoje_sp():
     from zoneinfo import ZoneInfo
     return datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat()
@@ -40,6 +54,29 @@ class Precos:
         if not m or m.get("acessado_em") != self.hoje or m.get("usd_1m_entrada") is None:
             raise GastoError(f"preço não lido hoje: {modelo}")
         return m["usd_1m_entrada"], m.get("usd_1m_saida")
+
+    def preco_cache(self, modelo):
+        """{"entrada", "saida", "lido", "gravado"} per 1M tokens, all read today; a cache price empty, 0 or without
+        origin (`lido`, or `cobrado como entrada` with the input price), or a read price above the higher of input and
+        write, is refused."""
+        p_in, p_out = self.preco(modelo)
+        m = self.modelos[modelo]
+        if not _preco_ok(p_in) or not _preco_ok(p_out):
+            raise GastoError(f"preço não lido hoje: {modelo} (entrada ou saída)")
+        r = {"entrada": p_in, "saida": p_out}
+        for parte in ("lido", "gravado"):
+            v, origem = m.get(f"usd_1m_cache_{parte}"), m.get(f"origem_cache_{parte}")
+            if not _preco_ok(v) or v == 0 or origem not in ("lido", "cobrado como entrada") \
+                    or (origem == "cobrado como entrada" and v != p_in):
+                raise GastoError(f"preço de cache sem valor ou sem origem: {modelo} ({parte})")
+            r[parte] = v
+        if r["lido"] > max(r["entrada"], r["gravado"]):
+            raise GastoError(f"preço de cache incoerente: {modelo} (leitura acima da entrada e da gravação)")
+        return r
+
+
+def _preco_ok(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v >= 0
 
 
 def carregar_precos(caminho, hoje=None):
@@ -121,9 +158,9 @@ class Livro:
         total = 0.0
         for l in ultimo.values():
             if l["estado"] == "fechada":
-                total += l.get("usd_real", 0.0)
+                total += _usd_do_livro(l, "usd_real")
             elif l["estado"] in ("falhou", "reservada"):
-                total += l.get("usd_est", 0.0)
+                total += _usd_do_livro(l, "usd_est")
         return total
 
     def gasto(self):
@@ -175,7 +212,18 @@ class Guarda:
         p_in, p_out = self.precos.preco(modelo)  # before any write
         if tokens_saida and p_out is None:
             raise GastoError(f"preço não lido hoje: {modelo} (saída)")
-        est = usd(tokens_entrada, p_in, tokens_saida, p_out)
+        return self._reservar(modelo, tokens_entrada, tokens_saida, (p_in, p_out), usd(tokens_entrada, p_in, tokens_saida, p_out))
+
+    def reservar_agente(self, modelo, tokens_entrada, tokens_saida):
+        """A data-agent send: input at the higher of the input and cache write prices (the cache prices must be valid)."""
+        pc = self.precos.preco_cache(modelo)  # before any write
+        est = usd(tokens_entrada, max(pc["entrada"], pc["gravado"]), tokens_saida, pc["saida"])
+        cid = self._reservar(modelo, tokens_entrada, tokens_saida, (pc["entrada"], pc["saida"]), est)
+        self.abertas[cid]["pc"] = pc
+        return cid
+
+    def _reservar(self, modelo, tokens_entrada, tokens_saida, precos, est):
+        p_in, p_out = precos
         self.livro.linhas()  # ledger missing while a report exists, or an unreadable line: exit 4 before creating the file
 
         def f(escrever):
@@ -198,7 +246,24 @@ class Guarda:
 
     def falhar(self, cid):
         a = self.abertas.pop(cid)
-        self._anexar({**{k: v for k, v in a.items() if k != "p"}, "t": _agora(), "estado": "falhou"})
+        self._anexar({**{k: v for k, v in a.items() if k not in ("p", "pc")}, "t": _agora(), "estado": "falhou"})
+
+    def fechar_cache(self, cid, entrada, cache_lido, cache_gravado, saida):
+        """Closes a data-agent send with each part at its price; a cache write not reported prices the part
+        without cache at the higher of input and cache write. Returns the US$ written."""
+        a = self.abertas.pop(cid)
+        pc = a["pc"]
+        lido, grav = cache_lido or 0, cache_gravado or 0
+        sem = max(0, entrada - lido - grav)
+        p_sem = pc["entrada"] if cache_gravado is not None else max(pc["entrada"], pc["gravado"])
+        valor = (sem * p_sem + lido * pc["lido"] + grav * pc["gravado"] + saida * pc["saida"]) / 1e6
+        total = entrada + saida
+        base = {k: v for k, v in a.items() if k not in ("p", "pc")}
+        self._anexar({**base, "t": _agora(), "estado": "fechada", "tokens_api": total, "tokens_entrada": entrada,
+                      "cache_lido": cache_lido, "cache_gravado": cache_gravado, "usd_real": valor})
+        if total > 1.5 * a["tokens_est"]:
+            raise GastoError(f"estimador abaixo do real: API contou {total} tokens, estimativa {a['tokens_est']}")
+        return valor
 
     def fechar(self, cid, tokens_api, tokens_saida=None, bruto=None):
         a = self.abertas.pop(cid)

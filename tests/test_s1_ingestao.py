@@ -13,8 +13,9 @@ def linha(doc, pdf_bytes, lic="CC-BY-4.0", url="https://x.invalid/SRD_CC_v5.1.pd
 MUITAS = [PAGS[0]] + [f"Pagina numero {i} com texto suficiente para contar." for i in range(2, 31)]
 
 PROIBIDOS = {"socket", "urllib", "http", "requests", "httpx", "subprocess", "axon", "gnomon"}
-# latency round: `escolher-lat` commits `escolha-lat.json` with `git`; the PDF reader runs pypdf in a limited child
-SUBPROCESS_PERMITIDO = {"final_lat.py", "leitor_isolado.py"}
+# latency round: `escolher-lat` commits `escolha-lat.json` with `git`; the PDF reader runs pypdf in a limited child;
+# the data agent runs the code a model wrote in `bwrap`
+SUBPROCESS_PERMITIDO = {"final_lat.py", "leitor_isolado.py", "sandbox_codigo.py"}
 
 
 def problemas_imports(nome, fonte):

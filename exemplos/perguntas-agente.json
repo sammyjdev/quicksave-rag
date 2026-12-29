@@ -1,0 +1,159 @@
+{
+ "nota": "ficticio: 20 perguntas da prova (10 de gasto, 10 de leituras, 2 sem resposta nos dados) e 2 de fumaça, sobre os arquivos de exemplos/; o esperado de cada uma é recalculado em tests/test_sb_s4.py",
+ "perguntas": [
+  {
+   "id": "g01",
+   "grupo": "gasto",
+   "pergunta": "Quanto foi gasto no total?",
+   "esperado": 0.039,
+   "tolerancia": 5e-05
+  },
+  {
+   "id": "g02",
+   "grupo": "gasto",
+   "pergunta": "Quanto gastou o comando avaliar?",
+   "esperado": 0.035,
+   "tolerancia": 5e-05
+  },
+  {
+   "id": "g03",
+   "grupo": "gasto",
+   "pergunta": "Quanto foi gasto na slice S4?",
+   "esperado": 0.009,
+   "tolerancia": 5e-05
+  },
+  {
+   "id": "g04",
+   "grupo": "gasto",
+   "pergunta": "Quantas chamadas foram recusadas?",
+   "esperado": 1,
+   "tolerancia": 0
+  },
+  {
+   "id": "g05",
+   "grupo": "gasto",
+   "pergunta": "Quantas chamadas terminaram fechadas?",
+   "esperado": 2,
+   "tolerancia": 0
+  },
+  {
+   "id": "g06",
+   "grupo": "gasto",
+   "pergunta": "Qual modelo teve o maior gasto?",
+   "esperado": "exemplo/reranker"
+  },
+  {
+   "id": "g07",
+   "grupo": "gasto",
+   "pergunta": "Quantos tokens a API contou nas chamadas fechadas?",
+   "esperado": 2900,
+   "tolerancia": 0
+  },
+  {
+   "id": "g08",
+   "grupo": "gasto",
+   "pergunta": "Quais ids estão com reserva aberta?",
+   "esperado": [
+    "c0005"
+   ]
+  },
+  {
+   "id": "g09",
+   "grupo": "gasto",
+   "pergunta": "Quantos ids distintos há no livro?",
+   "esperado": 6,
+   "tolerancia": 0
+  },
+  {
+   "id": "g10",
+   "grupo": "gasto",
+   "pergunta": "Qual é o preço por 1 milhão de tokens do modelo exemplo/llm?",
+   "esperado": null
+  },
+  {
+   "id": "l01",
+   "grupo": "leituras",
+   "pergunta": "Em quantos dias a memória ficou abaixo de 30%?",
+   "esperado": 3,
+   "tolerancia": 0
+  },
+  {
+   "id": "l02",
+   "grupo": "leituras",
+   "pergunta": "Quantos minutos parados houve no mês?",
+   "esperado": 83.5,
+   "tolerancia": 0.05
+  },
+  {
+   "id": "l03",
+   "grupo": "leituras",
+   "pergunta": "Em que dia houve mais minutos parados?",
+   "esperado": "2026-01-06"
+  },
+  {
+   "id": "l04",
+   "grupo": "leituras",
+   "pergunta": "Quantos processos foram encerrados por falta de memória no mês?",
+   "esperado": 1,
+   "tolerancia": 0
+  },
+  {
+   "id": "l05",
+   "grupo": "leituras",
+   "pergunta": "Em quais dias o serviço iniciou?",
+   "esperado": [
+    "2026-01-24",
+    "2026-01-28"
+   ]
+  },
+  {
+   "id": "l06",
+   "grupo": "leituras",
+   "pergunta": "Qual foi a menor memória disponível, em porcentagem?",
+   "esperado": 18.0,
+   "tolerancia": 0.05
+  },
+  {
+   "id": "l07",
+   "grupo": "leituras",
+   "pergunta": "Qual foi a pressão média de CPU no mês?",
+   "esperado": 1.9917,
+   "tolerancia": 0.005
+  },
+  {
+   "id": "l08",
+   "grupo": "leituras",
+   "pergunta": "Em quantos dias a pressão de CPU passou de 2?",
+   "esperado": 14,
+   "tolerancia": 0
+  },
+  {
+   "id": "l09",
+   "grupo": "leituras",
+   "pergunta": "Em que dia a memória disponível foi a mais alta?",
+   "esperado": "2026-01-27"
+  },
+  {
+   "id": "l10",
+   "grupo": "leituras",
+   "pergunta": "Qual foi a temperatura máxima do servidor?",
+   "esperado": null
+  }
+ ],
+ "fumaca": [
+  {
+   "id": "f01",
+   "grupo": "gasto",
+   "pergunta": "Quantas linhas tem o livro de gasto?",
+   "esperado": 13,
+   "tolerancia": 0
+  },
+  {
+   "id": "f02",
+   "grupo": "leituras",
+   "pergunta": "Quantos dias de leitura há no arquivo?",
+   "esperado": 30,
+   "tolerancia": 0
+  }
+ ]
+}
