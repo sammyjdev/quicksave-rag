@@ -2,6 +2,12 @@
 
 This is a short account of a hobby-scale retrieval-augmented question answering lab: a few hundred pages of Creative Commons rules text, 183 questions in English and Portuguese (150 in the first round, 33 Portuguese ones added to the development split in the second), and a handful of search arms compared on a fixed split. It is written to explain how results were decided, not to sell a system.
 
+## Where to start
+
+- Short read (about 3 minutes, no code): [docs/overview.md](docs/overview.md), or in Portuguese [docs/resumo.md](docs/resumo.md).
+- Technical read: [docs/architecture.md](docs/architecture.md), then the decision records in [docs/decisions/](docs/decisions/) and the [threat-model.md](threat-model.md).
+- Hands on: in a clean clone, run the spend report on a fictitious ledger, `.venv/bin/python -I lab.py relatorio-gasto --livro exemplos/gasto-ficticio.jsonl --perguntas 50` (see [Spend report](#spend-report)), or the tests, as in [Running the tests](#running-the-tests). Neither needs data, a key or the network.
+
 ## What was built
 
 - Search over page-sized passages, with keyword, vector and hybrid arms, and an optional reranker on the top results.
@@ -84,7 +90,7 @@ This repository holds the code and its tests only: no corpus, indexes, weights o
 
 ## Commands
 
-Run as `.venv/bin/python -I lab.py <command> [options]`. In a clean clone, with no data, no key and no network, every command below exits with code 2 and the message `erro: fora do checkout principal: use --base <pasta>`, before it reads any file or opens any connection. None of them is a first step: each one needs data that is not in this repository.
+Run as `.venv/bin/python -I lab.py <command> [options]`. In a clean clone, with no data, no key and no network, every command in the table below exits with code 2 and the message `erro: fora do checkout principal: use --base <pasta>`, before it reads any file or opens any connection: each one needs data that is not in this repository. The first step is `relatorio-gasto`, which reads only the ledger it is given and runs in a clean clone (see [Spend report](#spend-report)).
 
 | Command | Needs | Exit code in a clean clone |
 |---|---|---|
@@ -114,6 +120,54 @@ If one is missing, or the address does not start with `https://`, `lab.py` exits
 ## Spend limits
 
 The limits live in `metas.json` and are read again before every call: commands on the development split stop at US$ 0.60, a round stops at US$ 0.80, and the ceiling is US$ 1.00. The ledger `gasto.jsonl` only gets new lines, under a lock.
+
+## Spend report
+
+`relatorio-gasto --livro <file> [--perguntas <n>]` reads a spend ledger and prints the total, the total per slice, command and model, the ids in each state, real against estimated cost in US$ and in tokens, the share of each of the three limits above, the cost per question when `--perguntas` is given, and a part on what to check. It needs no `--base`, no key and no network, and writes no file. Exit codes: 0 ok; 2 wrong options, or a ledger that mixes fictitious and real lines (then it prints no total); 4 missing or unreadable ledger. How the ledger is written, and what this does not do: [docs/finops.md](docs/finops.md).
+
+On the fictitious ledger of this repository (every line is marked `ficticio`, so the first line of the output says so):
+
+```sh
+.venv/bin/python -I lab.py relatorio-gasto --livro exemplos/gasto-ficticio.jsonl --perguntas 50
+```
+
+```text
+DADOS FICTÍCIOS
+livro: gasto-ficticio.jsonl (sha256 457264b967ed0795f8c9ee9935511550766ce1d679d91ad4e17406058ef5b225)
+6 chamadas (13 linhas)
+total: US$ 0.0390
+por slice:
+  S3: US$ 0.0300
+  S4: US$ 0.0090
+por comando:
+  avaliar: US$ 0.0350
+  estimar: US$ 0.0000
+  final: US$ 0.0040
+por modelo:
+  (sem modelo): US$ 0.0000
+  exemplo/embedder: US$ 0.0100
+  exemplo/llm: US$ 0.0040
+  exemplo/reranker: US$ 0.0250
+ids por estado:
+  estimativa: 1 (est-0001)
+  reservada: 1 (c0005)
+  recusada: 1 (c0004)
+  falhou: 1 (c0003)
+  fechada: 2 (c0001, c0002)
+real contra estimado (chamadas fechadas):
+  US$ 0.0300 real / 0.0370 estimado = 0.811
+  tokens 2900 real / 3700 estimado = 0.784
+parte usada dos limites (metas_r2, lidos de metas.json):
+  GASTO_DEV_USD 0,60: 6,5%
+  GASTO_PARADA_USD 0,80: 4,9%
+  TETO_USD 1,00: 3,9%
+por pergunta: US$ 0.000780 (50 perguntas); por 1.000 perguntas: US$ 0.7800
+Para conferir:
+  reserva aberta: 1 (c0005)
+  fechada sem contagem da API: nenhum
+  fechada sem usd_real: nenhum
+  estado desconhecido: nenhum
+```
 
 ## Prices
 
@@ -154,9 +208,11 @@ The Portuguese terms that recur in commands, files and messages:
 | `chave` | key |
 | `conferir` | check |
 | `dono` | owner |
+| `chamada`, `chamadas` | call, calls |
 | `escolher`, `escolha` | choose, choice |
 | `estimar` | estimate |
 | `falta` | missing |
+| `fictício` | fictitious |
 | `fumaça` | smoke test |
 | `ganho` | gain |
 | `gasto` | spend |
@@ -168,8 +224,10 @@ The Portuguese terms that recur in commands, files and messages:
 | `pergunta`, `perguntas` | question, questions |
 | `portão` | gate |
 | `preço`, `preços` | price, prices |
+| `relatório` | report |
 | `registro`, `registrar` | registry, register |
 | `reproduzir` | reproduce |
+| `reserva`, `reservada` | reservation, reserved |
 | `responder` | answer |
 | `revisor` | reviewer |
 | `rodada` | round |
