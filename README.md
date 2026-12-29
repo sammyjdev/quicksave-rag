@@ -6,7 +6,7 @@ This is a short account of a hobby-scale retrieval-augmented question answering 
 
 - Short read (about 3 minutes, no code): [docs/overview.md](docs/overview.md), or in Portuguese [docs/resumo.md](docs/resumo.md).
 - Technical read: [docs/architecture.md](docs/architecture.md), then the decision records in [docs/decisions/](docs/decisions/) and the [threat-model.md](threat-model.md).
-- Hands on: in a clean clone, run the spend report on a fictitious ledger, `.venv/bin/python -I lab.py relatorio-gasto --livro exemplos/gasto-ficticio.jsonl --perguntas 50` (see [Spend report](#spend-report)), or the tests, as in [Running the tests](#running-the-tests). Neither needs data, a key or the network.
+- Hands on: in a clean clone, run the spend report on a fictitious ledger, `.venv/bin/python -I lab.py relatorio-gasto --livro exemplos/gasto-ficticio.jsonl --perguntas 50` (see [Spend report](#spend-report)), the daily readings report on a fictitious series, `.venv/bin/python -I lab.py relatorio-operacao --serie exemplos/operacao-ficticia.csv` (see [Daily readings](#daily-readings)), or the tests, as in [Running the tests](#running-the-tests). None of them needs data, a key or the network.
 
 ## What was built
 
@@ -90,7 +90,7 @@ This repository holds the code and its tests only: no corpus, indexes, weights o
 
 ## Commands
 
-Run as `.venv/bin/python -I lab.py <command> [options]`. In a clean clone, with no data, no key and no network, every command in the table below exits with code 2 and the message `erro: fora do checkout principal: use --base <pasta>`, before it reads any file or opens any connection: each one needs data that is not in this repository. The first step is `relatorio-gasto`, which reads only the ledger it is given and runs in a clean clone (see [Spend report](#spend-report)).
+Run as `.venv/bin/python -I lab.py <command> [options]`. In a clean clone, with no data, no key and no network, every command in the table below exits with code 2 and the message `erro: fora do checkout principal: use --base <pasta>`, before it reads any file or opens any connection: each one needs data that is not in this repository. The first steps are `relatorio-gasto` and `relatorio-operacao`, which read only the file they are given and run in a clean clone (see [Spend report](#spend-report) and [Daily readings](#daily-readings)).
 
 | Command | Needs | Exit code in a clean clone |
 |---|---|---|
@@ -169,6 +169,37 @@ Para conferir:
   estado desconhecido: nenhum
 ```
 
+## Daily readings
+
+`relatorio-operacao --serie <file>` reads a series of daily server readings (columns `data, turno_parado_min, memoria_disponivel_pct, cpu_some_avg60, fila_total, oom_kill, inicios_servico, nota`) and prints, for each fixed rule, the days outside it over the days read, with the minimum, median and maximum, then the days with no reading and what one reading a day cannot see. It sends no alert, takes no action, needs no `--base`, no key and no network, and writes no file. Exit codes: 0 ok; 2 wrong options, a missing file, a missing column, a repeated date, a value that is not a number (the message names the line), or a series that mixes fictitious and real lines. Why fixed rules and no model: [docs/aiops.md](docs/aiops.md).
+
+On the fictitious series of this repository:
+
+```sh
+.venv/bin/python -I lab.py relatorio-operacao --serie exemplos/operacao-ficticia.csv
+```
+
+```text
+DADOS FICTÍCIOS
+série: operacao-ficticia.csv (sha256 963e1e2bfc24b78d21f521037e50c120f330b3330138b24897076b0261a88af0)
+30 dias lidos, de 2026-01-01 a 2026-01-31
+dias sem leitura: 1 (04)
+regras (dias fora / dias lidos; mínimo, mediana e máximo do valor medido):
+  turno parado > 30 min: 2/30 dias (06, 30); mínimo 0, mediana 0, máximo 52,5
+  memória disponível < 30%: 3/30 dias (12, 13, 25); mínimo 18, mediana 56,15, máximo 79,3
+  memória disponível < 20%: 1/30 dias (13); mínimo 18, mediana 56,15, máximo 79,3
+  pressão de CPU >= 4: 2/30 dias (09, 17); mínimo 0,73, mediana 1,89, máximo 4,6
+  fila > 0: 1/30 dias (20); mínimo 0, mediana 0, máximo 3
+  falta de memória (OOM) > 0: 1/30 dias (21); mínimo 0, mediana 0, máximo 1
+  reinício do serviço > 0: 2/30 dias (24, 28); mínimo 0, mediana 0, máximo 1
+O que a leitura diária não vê:
+  - o que acontece entre duas leituras: um pico de memória, uma falta de memória ou uma fila que acaba antes da leitura seguinte
+  - dois reinícios entre as mesmas duas leituras contam como um
+  - a causa: a leitura mostra o que mudou, não por quê; cada sinal pede uma pessoa para investigar
+  - o custo e o tempo de resposta de cada chamada, que ficam no livro de gasto
+Somente leitura: 0 alertas, 0 ações
+```
+
 ## Prices
 
 Each paid command reads its price file (`precos-r2.json`, or `precos-lat.json` for the latency commands) from `tools/lab-rag/`. A model whose `acessado_em` is not today's date makes the command exit with code 4 before any call. The example below is fictitious: the models, prices and address are invented.
@@ -205,34 +236,43 @@ The Portuguese terms that recur in commands, files and messages:
 | `avaliar` | evaluate |
 | `braço` | arm (one search configuration) |
 | `cadeia` | chain (the folder of one round) |
+| `chamada`, `chamadas` | call, calls |
 | `chave` | key |
 | `conferir` | check |
+| `dias` | days |
 | `dono` | owner |
-| `chamada`, `chamadas` | call, calls |
 | `escolher`, `escolha` | choose, choice |
 | `estimar` | estimate |
 | `falta` | missing |
 | `fictício` | fictitious |
+| `fila` | queue |
 | `fumaça` | smoke test |
 | `ganho` | gain |
 | `gasto` | spend |
 | `indexar` | index |
 | `ingerir` | ingest |
+| `leitura` | reading |
 | `livro` | ledger |
+| `memória` | memory |
+| `operação` | operations |
 | `página` | page |
 | `parada` | stop limit |
 | `pergunta`, `perguntas` | question, questions |
 | `portão` | gate |
 | `preço`, `preços` | price, prices |
-| `relatório` | report |
 | `registro`, `registrar` | registry, register |
+| `regra` | rule |
+| `reinício` | restart |
+| `relatório` | report |
 | `reproduzir` | reproduce |
 | `reserva`, `reservada` | reservation, reserved |
 | `responder` | answer |
 | `revisor` | reviewer |
 | `rodada` | round |
 | `saída` | output |
+| `série` | series |
 | `sortear` | draw (at random) |
 | `teto` | ceiling |
 | `trecho` | passage |
+| `turno parado` | stopped turn |
 | `veredito humano` | human verdict |

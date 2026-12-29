@@ -49,6 +49,7 @@ Every call that costs money goes through the spend guard before it reaches the n
 | `metas_arquivo.py` | reads one section of `metas.json` | tests/test_mv_s1.py |
 | `metas_lat.py` | targets and limits of the latency round | tests/test_lat_s1.py |
 | `metas_r2.py` | targets and spend limits of round 2 | tests/test_r2_s1.py |
+| `operacao.py` | daily server readings: counts the days outside each fixed rule; writes nothing, sends nothing | tests/test_ao_s4.py |
 | `perguntas.py` | page draw, question check, gold pages and reviewer sample | tests/test_s2_perguntas.py |
 | `portao.py` | gate: a development arm against the last accepted one, on the same questions | tests/test_s1_ingestao.py |
 | `ram.py` | memory ceiling per process and free memory at start | tests/test_s3_busca.py |
