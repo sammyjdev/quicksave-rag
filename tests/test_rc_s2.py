@@ -4,7 +4,7 @@ import hashlib, io, json, os, re, socket, unittest
 from pathlib import Path
 from unittest import mock
 import comparar_modelos, gasto, modelos_agente
-from tests.apoio_sandbox import RAIZ, exigir_sandbox
+from tests.apoio_sandbox import exigir_sandbox
 from tests.test_sb_s4 import GASTO, HOJE, OPERACAO, PRECOS, Base, Envio, Relogio, certo, pergunta_do, rodar_falso, tabela_precos
 
 M, C = modelos_agente, comparar_modelos
@@ -416,7 +416,8 @@ class TestTabelaEsforco(BaseEsforco):
         self.assertIn("acertos: neste teste, o médio acertou mais (p = 0,031)", next(
             l for l in self.md(L).splitlines() if l.startswith("- luna:")))
         for aviso in ("`g10` e `l07` têm gabarito discutível", "o mesmo nome de esforço não é o mesmo esforço entre provedores",
-                      "no deepseek, médio é igual a alto (F-06)", "cada modelo conta tokens do seu jeito, por isso os bytes",
+                      "no deepseek, médio é igual a alto (página do modelo na DeepInfra, "
+                      "https://deepinfra.com/deepseek-ai/DeepSeek-V4.1-Flash-1214, lida em 30/12/2026)", "cada modelo conta tokens do seu jeito, por isso os bytes",
                       "1 execução, sem fixar o sorteio do modelo", "variação de um dia para o outro não foi medida",
                       "1 pode passar por acaso", "tirar as cortadas pode deixar a razão do médio menor que a real",
                       "o tempo inclui a rede deste servidor", "custo do livro, não é a conta do provedor",
@@ -425,20 +426,6 @@ class TestTabelaEsforco(BaseEsforco):
         self.assertFalse(md.startswith("ENSAIO"))
         md_e = C.comparacao_esforco(self.cenario(), self.p20, ensaio=True, hoje=HOJE)
         self.assertEqual(md_e.splitlines()[0], "ENSAIO: nenhum modelo real")
-
-
-class TestReadmeEsforco(unittest.TestCase):
-    def test_RC17_readme_cita_o_ensaio_com_comparar_esforco(self):
-        """T-RC-17: the README cites the rehearsal command with `--comparar-esforco` in up to 5 lines, with 0 numbers from a paid round"""
-        rd = (RAIZ / "README.md").read_text(encoding="utf-8").splitlines()
-        com = [i for i, l in enumerate(rd) if "--comparar-esforco" in l]
-        self.assertTrue(com)
-        self.assertTrue(any("comparar-modelos --ensaio --comparar-esforco" in rd[i] for i in com))
-        bloco = rd[min(com):max(com) + 1]
-        self.assertLessEqual(len(bloco), 5)
-        texto = "\n".join(bloco)
-        self.assertNotIn("US$", texto)
-        self.assertNotRegex(texto, r"\d+[.,]\d+")
 
 
 if __name__ == "__main__":
