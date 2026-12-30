@@ -627,7 +627,8 @@ def comparacao_esforco(linhas, perguntas, rodada="completa", ids=None, sha_pergu
     s += ["", "## Avisos", "",
           "- `g10` e `l07` têm gabarito discutível: a coluna sem g10 e l07 tira as 2.",
           "- O mesmo nome de esforço não é o mesmo esforço entre provedores: compare o médio com o baixo dentro de cada modelo.",
-          "- No deepseek, médio é igual a alto (F-06).",
+          "- No deepseek, médio é igual a alto (página do modelo na DeepInfra, "
+          "https://deepinfra.com/deepseek-ai/DeepSeek-V4.1-Flash-1214, lida em 30/12/2026).",
           "- Cada modelo conta tokens do seu jeito, por isso os bytes visíveis vão junto.", "",
           "## Limites do método", "",
           "- É 1 execução, sem fixar o sorteio do modelo.",
