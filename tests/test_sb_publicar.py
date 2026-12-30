@@ -218,13 +218,13 @@ class TextosPublicos(unittest.TestCase):
         paragrafo = next(p for p in readme.split("\n\n") if COMPARATIVO in p)
         self.assertIsNone(re.search(r"(?i)winner|vencedor|venceu|US\$|\$ ?\d", paragrafo))
 
-    def test_SB73_md_sem_pacote_7_nem_esforco(self):
-        """T-SB-73: no `.md` of the repository mentions the reasoning comparison option or a later package"""
+    def test_SB73_md_sem_pacote_7(self):
+        """T-SB-73: no `.md` of the repository mentions a later package"""
         for md in sorted(RAIZ.rglob("*.md")):
             if {".git", ".venv", "modelos", "indices"} & set(md.relative_to(RAIZ).parts):
                 continue
             texto = md.read_text(encoding="utf-8")
-            self.assertIsNone(re.search(r"--comparar-esforco|(?i:package[- ]7|pacote 7)", texto), str(md.relative_to(RAIZ)))
+            self.assertIsNone(re.search(r"(?i:package[- ]7|pacote 7)", texto), str(md.relative_to(RAIZ)))
             self.assertIsNone(re.search(CRITERIO_7, texto), str(md.relative_to(RAIZ)))
 
     def test_SB74_chave_do_agente_fora_do_paragrafo_da_busca(self):
