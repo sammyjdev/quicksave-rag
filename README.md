@@ -1,5 +1,7 @@
 # A small retrieval lab, and what it can and cannot show
 
+> **In one minute.** A one-person showcase of how results get decided: a search lab over Creative Commons rules text, with 100 questions kept for the final score. The best arm had the right page among its first 5 results for 95/100 (95% interval 88.8 to 97.8, one run, 2026-12-21). Next to it, a model writes a short Python program to answer a question about data, and the program runs behind barriers that each have a test; the public test run fails if one is skipped. The limits are in [threat-model.md](threat-model.md), the decisions in [docs/decisions/](docs/decisions/). To report a problem: [SECURITY.md](SECURITY.md). To suggest a fix: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 This is a short account of a hobby-scale retrieval-augmented question answering lab: a few hundred pages of Creative Commons rules text, 183 questions in English and Portuguese (150 in the first round, 33 Portuguese ones added to the development split in the second), and a handful of search arms compared on a fixed split. It is written to explain how results were decided, not to sell a system.
 
 ## Where to start
@@ -63,7 +65,7 @@ Laboratório pequeno de busca com resposta citada. A rodada 1, só com modelos l
 
 ## Running the tests
 
-Python 3.12 on Linux. The tests use fake data in temporary folders and open no connection.
+Python 3.12 on Linux. The tests use fake data in temporary folders and open no connection outside the machine.
 
 ```sh
 git clone <repo-url> lab
@@ -77,7 +79,7 @@ One test is skipped when `unshare` cannot cut the network of a child process.
 
 This repository holds the code and its tests only: no corpus, indexes, weights or run records are included. The tests need none of them.
 
-`modelos/MODELOS.md` is in Portuguese because the code reads it: it is the table of the local models, their pinned revisions and the sha256 of their weights. The first line of `requirements.txt` is a Portuguese comment about the CPU index for torch; that file is kept byte for byte as the lab pinned it.
+`modelos/MODELOS.md` is in Portuguese because the code reads it: it is the table of the local models, their pinned revisions and the sha256 of their weights. The first line of `requirements.txt` is a Portuguese comment about the CPU index for torch; that file is as the lab pinned it, except for one line: `pypdf` went from 5.1.0 to 7.4.2 because of published advisories. The retrieval numbers were measured on text read with 5.1.0 and were not measured again; in a private comparison of 767 pages, the two versions gave different text on 682.
 
 ## Folder layout
 
@@ -125,7 +127,7 @@ código que calculou a resposta (rodou no sandbox: sem rede, sem chave, sem arqu
 ...
 ```
 
-`comparar-modelos --ensaio --saida <folder>` runs the 20-question comparison of the 5 models with fake senders and fictitious prices: it opens no connection, spends nothing, prints `ENSAIO: nenhum modelo real` first and writes `comparacao.md` in the folder. A run with real models needs `--rodada fumaca|completa`, `--livro` and `--precos`, and spends money; it is not part of this repository's tests.
+`comparar-modelos --ensaio --saida <folder>` runs the 20-question comparison of the 5 models with fake senders and fictitious prices: it opens no connection, spends nothing, prints `ENSAIO: nenhum modelo real` first and writes `comparacao.md` in the folder. A run with real models needs `--rodada fumaca|completa`, `--livro` and `--precos`, and spends money; it is not part of this repository's tests. The comparison between the real models is not published here: it waits for more data.
 
 ```sh
 .venv/bin/python -I lab.py comparar-modelos --ensaio --saida /tmp/ensaio
@@ -150,17 +152,19 @@ Where `bwrap` does not work, both commands exit with code 6 before a model is as
 
 Only the commands that call the API need it: `fumaca-api`, `indexar-api`, `chunk-llm`, `avaliar-r2 --braco emb:...|rr:...|llm:...`, `final-r2` (API arms only), `lat-s1` to `lat-s5`, `avaliar-lat` and `final-lat`. `estimar --slice S3|S4|S5|S6` prints the estimate per arm and calls nothing.
 
-They read three variables from the process environment, and nothing else:
+These search commands read three variables from the process environment:
 
 - `LAB_API_BASE`: the base address of an OpenAI-compatible API. It must start with `https://`. The code appends `/openai/embeddings` and `/openai/chat/completions` to it, so give the base without those paths.
 - `LAB_API_KEY`: the key, sent only in the `Authorization: Bearer` header.
 - `LAB_LLM_MODELO`: the id of the chat model, needed by `chunk-llm` and `fumaca-api`.
 
-If one is missing, or the address does not start with `https://`, `lab.py` exits with code 2, names the variable and opens no connection. Set the key in the environment of one command only. Never `echo` it, never run with `set -x`, never pass it as an argument and never write it to a file.
+If one is missing, or the address does not start with `https://`, `lab.py` exits with code 2, names the variable and opens no connection. For the search commands, set the key in the environment of one command only. Never `echo` it, never run with `set -x`, never pass it as an argument and never write it to a file.
+
+The data agent does not take its key from these variables: `modelos_agente.py` reads it from the file named in `AGENTE_CHAVE_<APELIDO>_ARQUIVO`, or asks for it with `--pedir-chaves`. That file should be mode 0600, outside the repository, with a name ending in `.chave`; the program warns only about the mode.
 
 ## Spend limits
 
-The limits live in `metas.json` and are read again before every call: commands on the development split stop at US$ 0.60, a round stops at US$ 0.80, and the ceiling is US$ 1.00. The ledger `gasto.jsonl` only gets new lines, under a lock.
+The limits live in `metas.json` and are read again before every call: commands on the development split stop at US$ 0.60, a round stops at US$ 0.80, and the ceiling is US$ 1.00. The data agent has its own ceiling of US$ 0.80, set in `modelos_agente.py`. The ledger `gasto.jsonl` only gets new lines, under a lock.
 
 ## Spend report
 
@@ -243,7 +247,7 @@ Somente leitura: 0 alertas, 0 ações
 
 ## Prices
 
-Each paid command reads its price file (`precos-r2.json`, or `precos-lat.json` for the latency commands) from `tools/lab-rag/`. A model whose `acessado_em` is not today's date makes the command exit with code 4 before any call. The example below is fictitious: the models, prices and address are invented.
+Each paid search command reads its price file (`precos-r2.json`, or `precos-lat.json` for the latency commands) from `tools/lab-rag/`. A model whose `acessado_em` is not today's date makes the command exit with code 4 before any call. The example below is fictitious: the models, prices and address are invented.
 
 ```json
 {"modelos": {
@@ -269,6 +273,10 @@ The data agent sends no document text. With a real model, `perguntar` and `compa
 | 5 | the API failed (after 3 attempts) |
 | 6 | `portao` failed the arm (`hi` < 0); for `perguntar` and `comparar-modelos`, the sandbox is not available (`bwrap` missing or not working) |
 | 7 | `perguntar`: no valid answer after the attempts |
+
+## Reporting a problem
+
+For a vulnerability, follow [SECURITY.md](SECURITY.md). For a wrong number, a broken link or an unclear sentence, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Glossary
 

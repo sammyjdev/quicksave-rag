@@ -319,10 +319,27 @@ def variavel_chave(apelido):
     return "AGENTE_CHAVE_" + apelido.upper().replace("-", "_") + "_ARQUIVO"
 
 
+_AVISADAS = set()  # variables whose key file mode was already warned about in this run
+
+
+def _avisar_modo(var, caminho):
+    """1 stderr line per variable when the key file is open to group or others; no path, no content."""
+    if var in _AVISADAS:
+        return
+    try:
+        aberto = os.stat(caminho).st_mode & 0o077
+    except OSError:
+        return
+    if aberto:
+        _AVISADAS.add(var)
+        print(f"aviso: {var}: o arquivo da chave pode ser lido por outros usuários; use o modo 0600", file=sys.stderr)
+
+
 def _ler_chave(var):
     caminho = os.environ.get(var)
     if not caminho:
         raise ModeloError(f"chave: defina {var} com o caminho de um arquivo com a chave")
+    _avisar_modo(var, caminho)
     try:
         texto = Path(caminho).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):

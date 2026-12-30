@@ -31,7 +31,7 @@ A question about the spend ledger or the daily readings needed someone to write 
 - The PDF reader, which keeps its child process.
 - A hosted sandbox, gVisor or Firecracker.
 - A filter of system calls.
-- The paid runs, which wait for their own go.
+- The results of the paid runs, which wait for more data.
 
 ## What changed from the plan
 

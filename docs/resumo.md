@@ -20,7 +20,7 @@ Cada número tem contagem, conjunto e data em [numbers.md](../numbers.md).
 - Metas e limites de gasto foram escritos antes de medir.
 - Cada chamada paga é estimada, conferida contra três limites de gasto e anotada num livro que só cresce. Isso é FinOps (manter visível o custo de um sistema, dentro de um limite decidido antes).
 - Um registro de rodadas liga cada linha à anterior, e um portão compara uma rodada nova com a última aceita.
-- Um modelo de ameaças lista contra o que o laboratório não protege, a começar pela falta de sandbox (uma barreira que impede um programa de alcançar o resto da máquina).
+- Um modelo de ameaças lista contra o que o laboratório não protege, a começar pela falta de sandbox no lab de busca (uma barreira que impede um programa de alcançar o resto da máquina).
 
 ## Para continuar
 
