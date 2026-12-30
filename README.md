@@ -1,5 +1,7 @@
 # A small retrieval lab, and what it can and cannot show
 
+> **In one minute.** A one-person showcase of how results get decided: a search lab over Creative Commons rules text, with 100 questions kept for the final score. The best arm had the right page among its first 5 results for 95/100 (95% interval 88.8 to 97.8, one run, 2026-12-21). Next to it, a model writes a short Python program to answer a question about data, and the program runs behind barriers that each have a test; the public test run fails if one is skipped. The limits are in [threat-model.md](threat-model.md), the decisions in [docs/decisions/](docs/decisions/). To report a problem: [SECURITY.md](SECURITY.md). To suggest a fix: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 This is a short account of a hobby-scale retrieval-augmented question answering lab: a few hundred pages of Creative Commons rules text, 183 questions in English and Portuguese (150 in the first round, 33 Portuguese ones added to the development split in the second), and a handful of search arms compared on a fixed split. It is written to explain how results were decided, not to sell a system.
 
 ## Where to start
@@ -77,7 +79,7 @@ One test is skipped when `unshare` cannot cut the network of a child process.
 
 This repository holds the code and its tests only: no corpus, indexes, weights or run records are included. The tests need none of them.
 
-`modelos/MODELOS.md` is in Portuguese because the code reads it: it is the table of the local models, their pinned revisions and the sha256 of their weights. The first line of `requirements.txt` is a Portuguese comment about the CPU index for torch; that file is kept byte for byte as the lab pinned it.
+`modelos/MODELOS.md` is in Portuguese because the code reads it: it is the table of the local models, their pinned revisions and the sha256 of their weights. The first line of `requirements.txt` is a Portuguese comment about the CPU index for torch; that file is as the lab pinned it, except for one line: `pypdf` went from 5.1.0 to 7.4.2 because of published advisories. The retrieval numbers were measured on text read with 5.1.0 and were not measured again; in a private comparison of 767 pages, the two versions gave different text on 682.
 
 ## Folder layout
 
@@ -265,6 +267,10 @@ The data agent sends no document text. With a real model, `perguntar` and `compa
 | 5 | the API failed (after 3 attempts) |
 | 6 | `portao` failed the arm (`hi` < 0); for `perguntar` and `comparar-modelos`, the sandbox is not available (`bwrap` missing or not working) |
 | 7 | `perguntar`: no valid answer after the attempts |
+
+## Reporting a problem
+
+For a vulnerability, follow [SECURITY.md](SECURITY.md). For a wrong number, a broken link or an unclear sentence, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Glossary
 

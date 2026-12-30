@@ -2,6 +2,8 @@
 
 Every number is one run of the lab on a fixed question set. The pairing seed, where there is one, is in the row. No number here is a promise about other data.
 
+The lab numbers below were measured on text read with pypdf 5.1.0. The code now pins 7.4.2, and they were not measured again.
+
 ## Group 1: measured by the lab
 
 | number | what | n | split | date | seed |

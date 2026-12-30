@@ -129,12 +129,12 @@ def modulos_fora(raiz):
 
 
 def problemas_workflow(texto):
-    """`.github/workflows/tests.yml`: one job on ubuntu-latest, Python 3.12, read-only, 10 minutes, PR and push to main,
+    """`.github/workflows/tests.yml`: one job on ubuntu-24.04, Python 3.12, read-only, 10 minutes, PR and push to main,
     actions pinned to a 40-character sha, no secrets, and the 3 commands of the clean clone."""
     p = []
     if len(re.findall(r"(?m)^  [\w-]+:\s*$", texto.split("\njobs:", 1)[-1])) != 1:
         p.append("precisa de 1 job")
-    if re.findall(r"runs-on:\s*(\S+)", texto) != ["ubuntu-latest"]:
+    if re.findall(r"runs-on:\s*(\S+)", texto) != ["ubuntu-24.04"]:
         p.append("runs-on")
     if not re.search(r"python-version:\s*['\"]?3\.12['\"]?\s*$", texto, re.M):
         p.append("python 3.12")
@@ -296,7 +296,7 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567
@@ -368,7 +368,7 @@ class TestCasosPlantados(unittest.TestCase):
         """T-VT-18: an action pinned by tag (v4) instead of a sha, a self-hosted runner, a secret or a missing command is caught"""
         self.assertEqual(problemas_workflow(WF_OK), [])
         self.assertIn("ação sem sha de 40", problemas_workflow(WF_OK.replace("0123456789abcdef0123456789abcdef01234567", "v4")))
-        self.assertIn("runs-on", problemas_workflow(WF_OK.replace("ubuntu-latest", "self-hosted")))
+        self.assertIn("runs-on", problemas_workflow(WF_OK.replace("ubuntu-24.04", "self-hosted")))
         self.assertIn("secrets", problemas_workflow(WF_OK + "      - run: echo ${{ secrets.X }}\n"))
         self.assertTrue(problemas_workflow(WF_OK.replace("      - run: .venv/bin/python -I -m unittest discover -s tests -t .\n", "")))
         self.assertIn("permissions", problemas_workflow(WF_OK.replace("contents: read", "contents: write")))
