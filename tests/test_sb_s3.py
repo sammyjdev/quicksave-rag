@@ -233,7 +233,7 @@ class TestChaves(Base):
         return rc, out.getvalue(), err.getvalue()
 
     def caso_SB29_chave_so_pelo_caminho_e_so_no_cabecalho(self):
-        """T-SB-29: the key comes only as a file path, is read at send time and goes only in the header to that model's address; 0 times in arguments, screen, error, repr, ledger and body"""
+        """T-SB-29: the key comes only as a file path, is read at send time and goes only in the header to that model's address; 0 times in the URL, arguments, screen, error, repr, ledger and body"""
         exigir_sandbox(self)
         arq = self.dir / "chave"
         arq.write_text(self.chave + "\n", encoding="utf-8")
@@ -246,7 +246,7 @@ class TestChaves(Base):
         url, cab, corpo, _ = envio.chamadas[0]
         self.assertTrue(url.startswith("https://api.anthropic.com/"))
         self.assertEqual(cab.get("x-api-key"), self.chave)
-        lugares = {"tela": out, "erro": err, "livro": self.livro.read_text(), "corpo": corpo.decode(), "args": json.dumps(c.cmds),
+        lugares = {"url": url, "tela": out, "erro": err, "livro": self.livro.read_text(), "corpo": corpo.decode(), "args": json.dumps(c.cmds),
                    "outros cabeçalhos": json.dumps({k: v for k, v in cab.items() if k != "x-api-key"})}
         for nome, texto in lugares.items():
             self.assertNotIn(self.chave, texto, nome)
@@ -259,6 +259,7 @@ class TestChaves(Base):
             self._main(TOTAL, "--modelo", "gemini", "--livro", str(self.livro), "--precos", str(self.precos),
                        env={"AGENTE_CHAVE_GEMINI_ARQUIVO": str(arq)})
         self.assertEqual(envio2.chamadas[0][1]["Authorization"], "Bearer outra-" + self.chave)
+        self.assertNotIn(self.chave, envio2.chamadas[0][0], "url")
 
     def caso_SB30_chave_ausente_vazia_ou_com_2_linhas_sai_com_2(self):
         """T-SB-30: a missing variable, an empty file or one with more than 1 line exits 2 naming the variable, without the content; `--pedir-chaves` outside a terminal exits 2"""
