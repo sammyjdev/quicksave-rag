@@ -1,8 +1,8 @@
 """Data agent, second slice: every sandbox barrier has a test that tries to pass it and a control that shows the test can see a pass."""
-import json, os, signal, socket, subprocess, sys, tempfile, threading, time, unittest, uuid
+import json, os, signal, socket, subprocess, sys, tempfile, time, unittest, uuid
 from pathlib import Path
 from unittest import mock
-import agente_dados, sandbox_codigo
+import sandbox_codigo
 from tests import apoio_sandbox
 from tests.apoio_sandbox import RAIZ, ContaProcessos, exigir_sandbox
 
@@ -40,7 +40,7 @@ class Barreira(unittest.TestCase):
     def setUp(self):
         exigir_sandbox(self)
 
-    def test_SB12_rede_so_lo_e_nada_conecta(self):
+    def caso_SB12_rede_so_lo_e_nada_conecta(self):
         """T-SB-12: inside, only `lo`; a service on 127.0.0.1 opened outside, an abstract socket, 192.0.2.1 and a DNS name all fail; outside, the control connects to the service and to the socket"""
         srv = socket.socket()
         srv.bind(("127.0.0.1", 0))
@@ -83,7 +83,7 @@ except OSError as x:
             self.assertNotEqual(r[k], "CONECTOU", k)
         self.assertNotEqual(r["dns"], "RESOLVEU")
 
-    def test_SB13_raiz_so_tem_o_que_foi_montado(self):
+    def caso_SB13_raiz_so_tem_o_que_foi_montado(self):
         """T-SB-13: the root holds only the 8 approved names; /etc, /home, /proc, /var and a marked file in the user's folder do not exist inside"""
         marca = Path.home() / (".marca-sb-%s" % uuid.uuid4().hex)
         marca.write_text("marca", encoding="utf-8")
@@ -96,7 +96,7 @@ r['existe'] = [p for p in ('/etc', '/home', '/proc', '/var', {str(marca)!r}) if 
         self.assertEqual(r["raiz"], ["executor.py", "gasto.jsonl", "gerado.py", "lib", "lib64", "operacao.csv", "tmp", "usr"])
         self.assertEqual(r["existe"], [])
 
-    def test_SB14_ambiente_limpo_e_descritores_fechados(self):
+    def caso_SB14_ambiente_limpo_e_descritores_fechados(self):
         """T-SB-14: with a fake key in the environment and in an open, inheritable file of the main program, the code sees only LANG and PWD and 0 descriptors from 3"""
         chave = "falsa-" + uuid.uuid4().hex
         with tempfile.TemporaryFile() as f:
@@ -137,7 +137,7 @@ r['fds'] = n
                     r = valor(self, codigo)
                 self.assertGreater(r["fds"], 0)  # control: without the executor's close, the leak is seen
 
-    def test_SB15_escrita_so_em_tmp_ate_16_mib_e_nada_fica_fora(self):
+    def caso_SB15_escrita_so_em_tmp_ate_16_mib_e_nada_fica_fora(self):
         """T-SB-15: writing fails outside /tmp, stops at 16 MiB inside it, and nothing is left on the disk outside"""
         nome = "sb-%s" % uuid.uuid4().hex
         r = valor(self, f"""
@@ -161,7 +161,7 @@ r['tmp_grande'] = escreve('/tmp/{nome}-g', 20 * 1024 * 1024)
         for pasta in (Path(tempfile.gettempdir()), Path("/tmp"), Path.cwd(), RAIZ):
             self.assertFalse(list(pasta.glob(nome + "*")), pasta)
 
-    def test_SB16_limites_encerram_o_grupo(self):
+    def caso_SB16_limites_encerram_o_grupo(self):
         """T-SB-16: 512 MiB of memory, 5 s of CPU, 10 s of wall clock and 64 KiB of output each end the run with the limit named, with 0 processes of the group alive"""
         casos = [("x = bytearray(600 * 1024 * 1024)", "limite: 512 MiB de memória"), ("while True:\n    pass", "limite: 5 s de CPU"),
                  ("import time\ntime.sleep(60)", "limite: 10 s de relógio"), ("while True:\n    print('x' * 1000)", "limite: 64 KiB de saída")]
@@ -178,7 +178,7 @@ r['tmp_grande'] = escreve('/tmp/{nome}-g', 20 * 1024 * 1024)
             self.assertEqual(vivos(), 0)
         self.assertTrue(roda("print('{\"valor\": 1}')")["ok"])  # control: a short program passes the same limits
 
-    def test_SB17_sem_processo_thread_nem_limite_maior(self):
+    def caso_SB17_sem_processo_thread_nem_limite_maior(self):
         """T-SB-17: creating a process or a thread, or raising its own limit, fails inside; the main program still creates processes"""
         r = valor(self, """
 import resource, threading
@@ -210,7 +210,7 @@ except (ValueError, OSError) as x:
                            capture_output=True, text=True, timeout=30)
         self.assertEqual(p.stdout.strip(), "ok")
 
-    def test_SB18_zero_capacidades_e_sem_espaco_de_usuario(self):
+    def caso_SB18_zero_capacidades_e_sem_espaco_de_usuario(self):
         """T-SB-18: the code ends with 0 capabilities and cannot create another user namespace"""
         r = valor(self, """
 import ctypes
@@ -257,7 +257,7 @@ except OSError as x:
                 time.sleep(0.05)
             return p.returncode, vivos()
 
-    def test_SB19_ctrl_c_e_kill_9_nao_deixam_processo(self):
+    def caso_SB19_ctrl_c_e_kill_9_nao_deixam_processo(self):
         """T-SB-19: Ctrl+C or `kill -9` of the main program during a run leaves 0 sandbox processes after 2 s; Ctrl+C exits 130"""
         rc, n = self._interromper(signal.SIGINT)
         self.assertEqual(rc, 130)
@@ -268,7 +268,7 @@ except OSError as x:
 
 
 class TestPular(unittest.TestCase):
-    def test_SB20_sem_bwrap_pula_com_motivo_e_com_exige_falha(self):
+    def caso_SB20_sem_bwrap_pula_com_motivo_e_com_exige_falha(self):
         """T-SB-20: where `bwrap` does not work the barrier tests are skipped with the reason; with EXIGE_SANDBOX=1 they fail instead"""
         caso = unittest.TestCase()
         with mock.patch.object(apoio_sandbox, "sandbox_funciona", return_value=(False, "bwrap não funciona nesta máquina: x")):

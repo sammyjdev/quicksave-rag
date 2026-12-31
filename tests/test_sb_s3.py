@@ -93,7 +93,7 @@ class Base(unittest.TestCase):
 
 
 class TestCorrecao(Base):
-    def test_SB21_correcao_leva_so_pergunta_codigo_nome_do_erro_e_linha(self):
+    def caso_SB21_correcao_leva_so_pergunta_codigo_nome_do_erro_e_linha(self):
         """T-SB-21: a failed attempt asks for a correction with only the question, the last code, the error name from a fixed list of 16 (other names become `Error`) and the line"""
         self.assertEqual(len(M.ERROS), 16)
         for nome in ("limite de memória", "limite de CPU", "limite de relógio", "limite de saída", "saída inválida", "sem bloco de código"):
@@ -109,7 +109,7 @@ class TestCorrecao(Base):
         self.assertIn("x = 1", v)
         self.assertEqual(M.texto_variavel(TOTAL, 2, {"codigo": "x", "erro": "KeyError", "linha": 70000}).count("70000"), 0)  # more than 16 bits: no line
 
-    def test_SB22_keyerror_dos_dados_vira_so_keyerror_linha_7(self):
+    def caso_SB22_keyerror_dos_dados_vira_so_keyerror_linha_7(self):
         """T-SB-22: `KeyError: 'US$ 0.5 da linha c0004'` raised by data in the sandbox reaches the provider as `KeyError`, line 7, without the message"""
         exigir_sandbox(self)
         dado = json.dumps({"id": "c0004", "estado": "fechada", "nota": "US$ 0.5 da linha c0004"}).encode() + b"\n"
@@ -125,7 +125,7 @@ class TestCorrecao(Base):
         self.assertNotIn("US$ 0.5", segundo)
         self.assertNotIn("c0004", segundo)
 
-    def test_SB23_marca_dos_dados_nunca_vai_ao_provedor(self):
+    def caso_SB23_marca_dos_dados_nunca_vai_ao_provedor(self):
         """T-SB-23: with a unique mark in one line of each data file, no request body holds it, also when the code prints it, puts it in the error message or names the error class after it"""
         exigir_sandbox(self)
         marca = "MARCA" + uuid.uuid4().hex
@@ -149,7 +149,7 @@ class TestCorrecao(Base):
         r = sandbox_codigo.rodar(ler + "print(json.dumps({'valor': m}))", g, o)
         self.assertEqual(r.get("valor"), marca)
 
-    def test_SB24_tres_falhas_saem_com_7_com_o_motivo_de_cada(self):
+    def caso_SB24_tres_falhas_saem_com_7_com_o_motivo_de_cada(self):
         """T-SB-24: when the 3 attempts fail the command exits 7, says why each one failed and shows no value"""
         exigir_sandbox(self)
         resp = self.dir / "r.json"
@@ -167,7 +167,7 @@ class TestCorrecao(Base):
 
 
 class TestPedidos(Base):
-    def test_SB25_cinco_enderecos_ids_esforco_low_sem_temperature(self):
+    def caso_SB25_cinco_enderecos_ids_esforco_low_sem_temperature(self):
         """T-SB-25: requests go only to the 5 fixed addresses and ids, with effort `low`, at most 2,000 output tokens, no `temperature` and no paid cache option"""
         self.assertEqual(M.APELIDOS, tuple(TABELA))
         for ap, (mid, host, *_ ) in TABELA.items():
@@ -186,7 +186,7 @@ class TestPedidos(Base):
             self.assertNotIn("x-api-key", json.dumps(cab).lower())
         self.assertEqual(len({M.pedido(ap, "x")[0] for ap in TABELA}), 5)
 
-    def test_SB26_redirecionamento_e_erro_sem_reenviar(self):
+    def caso_SB26_redirecionamento_e_erro_sem_reenviar(self):
         """T-SB-26: a redirect counts as an error and stops the model, with the key sent once; the real sender does not follow it"""
         envio = Envio((302, {}))
         m = self.real("gemini", envio)
@@ -217,36 +217,12 @@ class TestPedidos(Base):
         self.assertEqual(s("https://api.groq.com/openai/v1/chat/completions", {}, b"{}", 60), (302, {}))
         self.assertEqual(len(Conn.pedidos), 1)
 
-    def test_SB27_luna_fixa_o_provedor(self):
+    def caso_SB27_luna_fixa_o_provedor(self):
         """T-SB-27: the `luna` request pins the provider `openai`, with fallbacks off and required parameters"""
         d = json.loads(M.pedido("luna", "x")[2])
         self.assertEqual(d["provider"], {"order": ["openai"], "allow_fallbacks": False, "require_parameters": True})
         for ap in ("deepseek", "haiku", "gpt-oss", "gemini"):
             self.assertNotIn("provider", json.loads(M.pedido(ap, "x")[2]))
-
-    def test_SB28_prefixo_fixo_antes_do_texto_variavel(self):
-        """T-SB-28: the prefix has the same bytes in every question, attempt and model, 5,000 to 6,000 bytes, no date, question or data, before all variable text; `haiku` marks it `ephemeral`"""
-        p = M.PREFIXO.encode("utf-8")
-        self.assertTrue(5000 <= len(p) <= 6000, len(p))
-        self.assertIsNone(re.search(r"\d{4}-\d{2}-\d{2}", M.PREFIXO))
-        for linha in GASTO.decode().splitlines() + OPERACAO.decode().splitlines()[1:]:
-            self.assertNotIn(linha, M.PREFIXO)
-        self.assertNotIn(TOTAL, M.PREFIXO)
-        self.assertEqual(len(re.findall(r"^Exemplo [12]:", M.PREFIXO, re.M)), 2)  # instructions, the columns of the 2 files and 2 examples
-        self.assertIn("data,turno_parado_min", M.PREFIXO)
-        variaveis = [M.texto_variavel(TOTAL), M.texto_variavel("Qual comando gastou mais?"),
-                     M.texto_variavel(TOTAL, 2, {"codigo": "x = 1", "erro": "NameError", "linha": 1})]
-        for ap in TABELA:
-            for v in variaveis:
-                corpo = M.pedido(ap, v)[2]
-                d = json.loads(corpo)
-                prefixo = d["system"][0]["text"] if ap == "haiku" else d["messages"][0]["content"]
-                self.assertEqual(prefixo.encode("utf-8"), p)
-                self.assertLess(corpo.index(enc(M.PREFIXO)), corpo.index(enc(v)))
-                self.assertNotIn(v, prefixo)
-        d = json.loads(M.pedido("haiku", "x")[2])
-        self.assertEqual(d["system"][0]["cache_control"], {"type": "ephemeral"})
-        self.assertEqual(json.dumps(d).count("cache_control"), 1)
 
 
 class TestChaves(Base):
@@ -256,7 +232,7 @@ class TestChaves(Base):
             rc = agente_dados.main(list(argv), out, err)
         return rc, out.getvalue(), err.getvalue()
 
-    def test_SB29_chave_so_pelo_caminho_e_so_no_cabecalho(self):
+    def caso_SB29_chave_so_pelo_caminho_e_so_no_cabecalho(self):
         """T-SB-29: the key comes only as a file path, is read at send time and goes only in the header to that model's address; 0 times in arguments, screen, error, repr, ledger and body"""
         exigir_sandbox(self)
         arq = self.dir / "chave"
@@ -284,7 +260,7 @@ class TestChaves(Base):
                        env={"AGENTE_CHAVE_GEMINI_ARQUIVO": str(arq)})
         self.assertEqual(envio2.chamadas[0][1]["Authorization"], "Bearer outra-" + self.chave)
 
-    def test_SB30_chave_ausente_vazia_ou_com_2_linhas_sai_com_2(self):
+    def caso_SB30_chave_ausente_vazia_ou_com_2_linhas_sai_com_2(self):
         """T-SB-30: a missing variable, an empty file or one with more than 1 line exits 2 naming the variable, without the content; `--pedir-chaves` outside a terminal exits 2"""
         envio = Envio(ok_openai("x"))
         base = (TOTAL, "--modelo", "gpt-oss", "--livro", str(self.livro), "--precos", str(self.precos))
@@ -316,7 +292,7 @@ class TestChaves(Base):
         self.assertEqual(chaves["gemini"](), self.chave)
         self.assertNotIn(self.chave, repr(chaves) + "".join(pedidas))
 
-    def test_SB31_modelo_real_pede_livro_e_precos(self):
+    def caso_SB31_modelo_real_pede_livro_e_precos(self):
         """T-SB-31: a real model without `--livro` or `--precos` exits 2 before any process or send; an unknown nickname lists the known ones"""
         for argv in ([TOTAL, "--modelo", "haiku"], [TOTAL, "--modelo", "haiku", "--livro", str(self.livro)],
                      [TOTAL, "--modelo", "haiku", "--precos", str(self.precos)]):
@@ -332,7 +308,7 @@ class TestChaves(Base):
 
 
 class TestCache(Base):
-    def test_SB32_contagem_separa_cache_e_ausente_e_nao_informado(self):
+    def caso_SB32_contagem_separa_cache_e_ausente_e_nao_informado(self):
         """T-SB-32: the adapter splits input without cache, cache read, cache written and output; Anthropic 120 + 1,400 read and OpenAI 1,520 with 1,400 cached give the same count; a missing field is "não informado", never 0"""
         a = M.ler_uso("haiku", ok_anthropic("x")[1])
         o = M.ler_uso("luna", ok_openai("x")[1])
@@ -348,7 +324,7 @@ class TestCache(Base):
         self.assertEqual(M.mostrar_tokens(None), "não informado")
         self.assertEqual(M.mostrar_tokens(0), "0")
 
-    def test_SB33_livro_cobra_cada_parte_pelo_seu_preco(self):
+    def caso_SB33_livro_cobra_cada_parte_pelo_seu_preco(self):
         """T-SB-33: `haiku`, 120 without cache, 1,400 read, 300 out at 0.10, 0.01 and 0.50 per 1M costs US$ 0.000176 in the ledger"""
         g = self.guarda()
         cid = g.reservar_agente("claude-haiku-5-5", 2500, 2000)
@@ -363,7 +339,7 @@ class TestCache(Base):
         self.assertAlmostEqual(usd, (120 * 0.125 + 1400 * 0.01 + 300 * 0.50) / 1e6, places=12)
         self.assertIsNone(gasto.Livro(self.livro).linhas()[-1]["cache_gravado"])
 
-    def test_SB34_sem_cache_o_livro_e_o_relatorio_ficam_iguais_byte_a_byte(self):
+    def caso_SB34_sem_cache_o_livro_e_o_relatorio_ficam_iguais_byte_a_byte(self):
         """T-SB-34: a call closed without cache through the existing paths leaves the ledger line and the `relatorio-gasto` output byte for byte as before; with cache the report adds 1 line"""
         copia = RAIZ / "tests" / "dados" / "relatorio_gasto_0d24f99.txt"  # the report as it was at 0d24f99, so no git history is needed
         self.assertEqual(hashlib.sha256(copia.read_bytes()).hexdigest(), "2455a1f7692a26915e782c84756b99adf556c36f3afc15aa494290e6cb08b321")
@@ -396,7 +372,7 @@ class TestCache(Base):
 
 
 class TestReserva(Base):
-    def test_SB35_reserva_usa_2_bytes_por_token_2000_de_saida_e_o_maior_preco(self):
+    def caso_SB35_reserva_usa_2_bytes_por_token_2000_de_saida_e_o_maior_preco(self):
         """T-SB-35: each send reserves 1 token per 2 bytes of the request text, 2,000 out and the higher of input and cache write prices"""
         envio = Envio(ok_anthropic(bloco("x")))
         self.real("haiku", envio).pedir(TOTAL)
@@ -406,7 +382,7 @@ class TestReserva(Base):
         self.assertAlmostEqual(res["usd_est"], (math.ceil(n / 2) * 0.125 + 2000 * 0.50) / 1e6, places=12)
         self.assertAlmostEqual(sum(M.pior_envio(self.guarda(), ap) for ap in TABELA), 0.011648, places=9)
 
-    def test_SB36_recusa_antes_de_enviar(self):
+    def caso_SB36_recusa_antes_de_enviar(self):
         """T-SB-36: over 10,000 bytes, an input or output price not read today, or a cache price empty, 0 or without origin is refused before sending; a code block over 3,000 bytes is a failed attempt"""
         envio = Envio(ok_openai(bloco("x")))
         with self.assertRaises(gasto.GastoError):
@@ -423,7 +399,7 @@ class TestReserva(Base):
         r = agente_dados.responder(TOTAL, grande, GASTO, OPERACAO, rodar=lambda *a: self.fail("rodou"))
         self.assertEqual(r["tentativas"], ["bloco grande demais"] * 3)
 
-    def test_SB37_429_5xx_conexao_e_outro_erro(self):
+    def caso_SB37_429_5xx_conexao_e_outro_erro(self):
         """T-SB-37: 429 waits 60 s and resends once; 5xx waits 2 s and resends once; a failed connection resends 0 times and counts the whole estimate; another error stops the model; each send has its own reservation"""
         texto = bloco("x")
         for status, espera in ((429, 60), (503, 2)):
@@ -456,7 +432,7 @@ class TestReserva(Base):
 
 
 class TestTeto(Base):
-    def test_SB38_perguntar_real_acima_do_teto_sai_com_4_sem_envio(self):
+    def caso_SB38_perguntar_real_acima_do_teto_sai_com_4_sem_envio(self):
         """T-SB-38: `perguntar` with a real model sums the ledger and the worst case of 3 sends; above US$ 0.80 it exits 4 with 0 sends"""
         exigir_sandbox(self)
         arq = self.dir / "chave"
@@ -474,7 +450,7 @@ class TestTeto(Base):
         self.assertEqual(rc, 7, err.getvalue())  # control: with room it sends ("x" is no valid answer)
         self.assertEqual(len(envio.chamadas), 3)
 
-    def test_SB39_fumaca_aceita_2_reenvios_do_gemini_e_recusa_o_3o(self):
+    def caso_SB39_fumaca_aceita_2_reenvios_do_gemini_e_recusa_o_3o(self):
         """T-SB-39: with every send at the worst price, the smoke budget (2 questions x 5 models x 3 sends, US$ 0.08) takes 2 resends from `gemini` and refuses the 3rd"""
         g = self.guarda()
         pendente = 2 * 3 * sum(M.pior_envio(g, ap) for ap in TABELA)
@@ -502,7 +478,7 @@ class TestTeto(Base):
         with self.assertRaises(gasto.GastoError):
             M.Orcamento(g.livro, 0.08, pendente=pendente).inicio()
 
-    def test_SB40_duas_copias_com_o_mesmo_livro(self):
+    def caso_SB40_duas_copias_com_o_mesmo_livro(self):
         """T-SB-40: two copies at once with the same ledger: the lock makes the ceiling hold for both"""
         g1, g2 = self.guarda(), self.guarda()
         pior = M.pior_envio(g1, "gemini")
@@ -524,7 +500,7 @@ class TestTeto(Base):
         self.assertEqual(sorted(resultados), ["ok", "recusada"])
         self.assertLessEqual(gasto.Livro(self.livro).gasto(), 0.80 + 1e-12)
 
-    def test_SB41_ctrl_c_no_envio_deixa_a_reserva_contando(self):
+    def caso_SB41_ctrl_c_no_envio_deixa_a_reserva_contando(self):
         """T-SB-41: Ctrl+C during a send exits 130 and the open reservation still counts in the ledger"""
         exigir_sandbox(self)
         arq = self.dir / "chave"

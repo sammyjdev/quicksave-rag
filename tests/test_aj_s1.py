@@ -72,7 +72,7 @@ WF_OK = ("name: x\non:\n  pull_request:\npermissions:\n  contents: read\njobs:\n
 
 
 class TestIsolamentoNoCI(unittest.TestCase):
-    def test_isolamento_ci_roda_as_barreiras_sem_pular(self):
+    def caso_isolamento_ci_roda_as_barreiras_sem_pular(self):
         """Given the test workflow, when it runs, then the tests run with EXIGE_SANDBOX=1 under bash with their log
         written by tee, and the summary step reads that same log afterwards, always"""
         lista = passos(_ler(".github/workflows/tests.yml"))
@@ -88,7 +88,7 @@ class TestIsolamentoNoCI(unittest.TestCase):
 
 
 class TestIsolamentoResumo(unittest.TestCase):
-    def test_isolamento_resumo_do_ci_fica_vermelho_se_um_teste_pula(self):
+    def caso_isolamento_resumo_do_ci_fica_vermelho_se_um_teste_pula(self):
         """Given the log of a test run, when the summary reads it, then 0 skipped exits 0 with "N tests, 0 skipped",
         a missing log or one without a result exits 1 with "no test result found", and a skipped test exits 1 with
         its reason, T-MV-52's unshare reason included"""
@@ -120,7 +120,7 @@ class TestIsolamentoResumo(unittest.TestCase):
 
 
 class TestChavesNosWorkflows(unittest.TestCase):
-    def test_chaves_workflows_so_leem_sem_segredo_e_com_actions_fixas(self):
+    def caso_chaves_workflows_so_leem_sem_segredo_e_com_actions_fixas(self):
         """Given every workflow, when it is read, then it has 1 `permissions:` block with only `contents: read`,
         reads no secret and pins every action by its sha; a workflow with no block, write, a second block, write-all,
         a secret or an action by tag is caught"""

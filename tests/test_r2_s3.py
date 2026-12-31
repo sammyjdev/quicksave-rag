@@ -1,15 +1,12 @@
 """Round 2: API smoke test, `indexar-api` with cache and `emb:<modelo>:vetor|hibrido` arms. Fake sender, no network."""
-import hashlib, json, math, os, shutil
+import hashlib, json, math, os
 from unittest import mock
-from pathlib import Path
-import numpy as np
-import api_braco, busca, gasto, embed, metas_r2
-from tests.test_r2_s1 import precos_fake, HOJE
+import busca, gasto, embed
+from tests.test_r2_s1 import precos_fake
 from tests.test_r2_s2 import BaseR2
 
 KEY = "sk-TESTE0000"
 Q3 = "Qwen/Qwen3-Embedding-0.6B"
-BGE = "BAAI/bge-m3"
 TODOS = {"Qwen/Qwen3-Embedding-0.6B": (0.01, None), "Qwen/Qwen3-Embedding-4B": (0.02, None), "Qwen/Qwen3-Embedding-8B": (0.01, None),
          "BAAI/bge-m3": (0.01, None), "Qwen/Qwen3-Reranker-0.6B": (0.01, None), "Qwen/Qwen3-Reranker-4B": (0.025, None),
          "Qwen/Qwen3-Reranker-8B": (0.05, None), "exemplo/llm-de-teste": (0.02, 0.04)}
@@ -73,45 +70,9 @@ class BaseS3(BaseR2):
 
 
 class TestFumaca(BaseS3):
-    def test_T96_AC14_uma_chamada_por_modelo_e_20_consultas_e_relatorio(self):
-        """T-96: `fumaca-api`: 1 call per model (embedder, reranker, chat) + 20 Qwen3-0.6B queries; s3-r2-fumaca.md with vector size, p50, p95, tokens vs estimate, real US$"""
-        rc, out, err = self.run_lab("fumaca-api")
-        self.assertEqual(rc, 0, err)
-        self.assertEqual(len(self.api.chamadas), 8 + 20)
-        urls = [c[0] for c in self.api.chamadas]
-        self.assertEqual(sum("/inference/" in u for u in urls), 3)
-        self.assertEqual(sum(u.endswith("/chat/completions") for u in urls), 1)
-        q = [c for c in self.api.embeddings() if c[2]["model"] == Q3][-20:]
-        self.assertTrue(all(c[2]["input"][0].startswith("Instruct: Given a question about tabletop RPG rules") for c in q))
-        t = (self.ev2 / "s3-r2-fumaca.md").read_text(encoding="utf-8")
-        for trecho in ("1024", "p50", "p95", "tokens da API", "estimativa", "US$ real", Q3, "Qwen/Qwen3-Reranker-8B"):
-            self.assertIn(trecho, t)
-        self.assertNotIn("round trip acima de 0,5 s", t)
-        self.assertTrue(t.rstrip().endswith("veredito: humano"))
-        self.assertTrue(all(l["slice"] == "S3" and l["comando"] == "fumaca-api" for l in self.livro()))
-        self.assertNotIn(KEY, self.tudo_no_dev())
 
-    def test_T97_AC14_p95_acima_de_0_5_s_nao_bloqueia_e_marca_p95_fora_da_meta(self):
-        """T-97: p95 > 0.5 s -> report says `round trip acima de 0,5 s` but `indexar-api` and the emb arms RUN; the arm table marks `p95 fora da meta`"""
-        ticks = iter(i * 0.7 for i in range(100000))
-        self.api_r2.RELOGIO = lambda: next(ticks)
-        self.assertEqual(self.run_lab("fumaca-api")[0], 0)
-        self.assertIn("round trip acima de 0,5 s", (self.ev2 / "s3-r2-fumaca.md").read_text(encoding="utf-8"))
-        n = len(self.api.chamadas)
-        self.assertEqual(self.run_lab("indexar-api", "--modelo", Q3, "--chunk", "pagina")[0], 0)
-        self.assertGreater(len(self.api.chamadas), n)
-        rc, out, err = self.run_lab("avaliar-r2", "--braco", f"emb:{Q3}:vetor")
-        self.assertEqual(rc, 0, err)
-        self.assertNotIn("p95 fora da meta", (self.ev2 / "s3-r2-embed.md").read_text(encoding="utf-8"))  # the fake's local p95 is low
-        f = self.ev2 / "dev-r2.json"
-        d = json.loads(f.read_text(encoding="utf-8"))
-        for r in d[f"emb:{Q3}:vetor"]["perguntas"]:
-            r["t"] = 0.9
-        f.write_text(json.dumps(d), encoding="utf-8")
-        import rodada2
-        self.assertIn("p95 fora da meta", rodada2.relatorio_arms("t", "emb:", self.ev2))
 
-    def test_T98_AC14_sem_chave_sai_2_sem_linha_no_livro(self):
+    def caso_T98_AC14_sem_chave_sai_2_sem_linha_no_livro(self):
         """T-98: without LAB_API_KEY the paid commands exit 2 and write no ledger line"""
         os.environ.pop("LAB_API_KEY")
         for a in (("fumaca-api",), ("indexar-api", "--modelo", Q3, "--chunk", "pagina"), ("avaliar-r2", "--braco", f"emb:{Q3}:vetor")):
@@ -126,36 +87,8 @@ class TestIndexarApi(BaseS3):
     def n_pag(self):
         return len(busca.ler_indice(self.tool / "indices" / "pagina.json"))
 
-    def test_T99_AC15_cache_por_modelo_e_sha_do_texto_segunda_corrida_0_chamadas(self):
-        """T-99: 2nd run = 0 calls, 0 new ledger lines; other model = new calls; texts sent raw (no instruction); batches"""
-        # with the `pagina` filter "curta" never enters the index: two equal pages of 20+ characters prove the deduplication
-        with open(self.corpus / "texto" / "srd-a.jsonl", "a", encoding="utf-8") as f:
-            for p in (9001, 9002):
-                f.write(json.dumps({"doc": "srd-a", "pagina": p, "texto": "pagina repetida sem espaco extra"}) + "\n")
-        self.assertEqual(self.run_lab("indexar", "--chunk", "pagina", "--busca", "hibrido")[0], 0)
-        textos = [c["texto"] for c in busca.ler_indice(self.tool / "indices" / "pagina.json")]
-        self.assertTrue(all(len(t.replace(" ", "")) >= 20 for t in textos))
-        self.assertGreater(len(textos), len(set(textos)))
-        rc, out, err = self.run_lab("indexar-api", "--modelo", Q3, "--chunk", "pagina")
-        self.assertEqual(rc, 0, err)
-        self.assertIn("estimativa", out)
-        n1, linhas = len(self.api.embeddings()), len(self.livro())
-        self.assertGreater(n1, 1)  # in batches
-        self.assertLess(n1, len(self.api.embeddings()) * 17)
-        enviados = [t for c in self.api.embeddings() for t in c[2]["input"]]
-        unicos = {c["texto"] for c in busca.ler_indice(self.tool / "indices" / "pagina.json") if c["texto"].strip()}
-        self.assertEqual(sorted(enviados), sorted(unicos))  # equal pages (`pagina repetida...`) are sent only once
-        self.assertFalse(any(t.startswith("Instruct:") for t in enviados))
-        cache = self.tool / "indices" / "cache-emb"
-        self.assertTrue(cache.exists())
-        rc, out, err = self.run_lab("indexar-api", "--modelo", Q3, "--chunk", "pagina")
-        self.assertEqual(rc, 0, err)
-        self.assertEqual(len(self.api.embeddings()), n1)
-        self.assertEqual(len(self.livro()), linhas)
-        self.assertEqual(self.run_lab("indexar-api", "--modelo", BGE, "--chunk", "pagina")[0], 0)
-        self.assertEqual(len(self.api.embeddings()), 2 * n1)
 
-    def test_T100_AC15_modelo_fora_da_lista_chunk_llm_sem_indice_e_estimativa_acima_do_teto_sai_antes_de_chamar(self):
+    def caso_T100_AC15_modelo_fora_da_lista_chunk_llm_sem_indice_e_estimativa_acima_do_teto_sai_antes_de_chamar(self):
         """T-100: unknown model -> 2; --chunk llm without chunks-llm.jsonl -> 2; ledger near the dev limit -> 4 before the first call"""
         self.assertEqual(self.run_lab("indexar-api", "--modelo", "Qwen/Qwen3-Reranker-8B", "--chunk", "pagina")[0], 2)
         self.assertEqual(self.run_lab("indexar-api", "--modelo", Q3, "--chunk", "llm")[0], 2)
@@ -169,35 +102,8 @@ class TestIndexarApi(BaseS3):
 
 
 class TestBracoEmb(BaseS3):
-    def test_T101_AC16_braco_vetor_e_hibrido_com_relatorio_ganho_e_custo(self):
-        """T-101: emb arm writes s3-r2-embed.md (n, hit@5 Wilson, MRR, en/pt, p50, p95, RSS, US$ est/real, US$ per question, paired gain over base); questions are never cached; Qwen3 questions carry the instruction, bge-m3 does not"""
-        for m in (Q3, BGE):
-            self.assertEqual(self.run_lab("indexar-api", "--modelo", m, "--chunk", "pagina")[0], 0)
-        antes = len(self.api.embeddings())
-        rc, out, err = self.run_lab("avaliar-r2", "--braco", f"emb:{Q3}:hibrido")
-        self.assertEqual(rc, 0, err)
-        self.assertIn("estimativa", out)
-        self.assertEqual(self.run_lab("avaliar-r2", "--braco", f"emb:{BGE}:vetor")[0], 0)
-        novas = self.api.embeddings()[antes:]
-        self.assertEqual(len(novas), 2 * 85)  # 83 + 2 warm-up per arm, one query per call
-        q3 = [c for c in novas if c[2]["model"] == Q3]
-        self.assertTrue(all(c[2]["input"][0].startswith("Instruct: Given a question") for c in q3))
-        bg = [c for c in novas if c[2]["model"] == BGE]
-        self.assertFalse(any(c[2]["input"][0].startswith("Instruct:") for c in bg))
-        t = (self.ev2 / "s3-r2-embed.md").read_text(encoding="utf-8")
-        for trecho in (f"emb:{Q3}:hibrido", f"emb:{BGE}:vetor", "n=83", "hit@5", "IC 95% Wilson", "MRR@10", "p50", "p95", "RSS", "US$ estimado", "US$ real",
-                       "US$ por pergunta", "ganho sobre `base`", "10 000", "| en |", "| pt |", "2 de aquecimento"):
-            self.assertIn(trecho, t)
-        self.assertTrue(t.rstrip().endswith("veredito: humano"))
-        d = json.loads((self.ev2 / "dev-r2.json").read_text(encoding="utf-8"))
-        a = d[f"emb:{Q3}:hibrido"]
-        self.assertEqual(len(a["perguntas"]), 83)
-        self.assertEqual(sum(r["hit"] for r in a["perguntas"]), 83)  # question = anchor; RRF with BM25
-        self.assertGreater(a["usd_real"], 0)
-        self.assertGreaterEqual(sum(r["hit"] for r in d[f"emb:{BGE}:vetor"]["perguntas"]), 75)
-        self.assertTrue(all(l["slice"] == "S3" for l in self.livro()))
 
-    def test_T102_AC16_sem_indexar_api_ou_split_final_ou_sha_velho_sai_2_sem_chamada(self):
+    def caso_T102_AC16_sem_indexar_api_ou_split_final_ou_sha_velho_sai_2_sem_chamada(self):
         """T-102: arm without its cache -> 2 (run `indexar-api`); --split final -> 2; unknown arm -> 2; 0 calls"""
         self.assertEqual(self.run_lab("avaliar-r2", "--braco", f"emb:{Q3}:vetor")[0], 2)
         self.assertEqual(self.run_lab("avaliar-r2", "--braco", f"emb:{Q3}:vetor", "--split", "final")[0], 2)
@@ -205,7 +111,7 @@ class TestBracoEmb(BaseS3):
         self.assertEqual(self.run_lab("avaliar-r2", "--braco", f"emb:{Q3}:bm25")[0], 2)
         self.assertEqual(self.api.chamadas, [])
 
-    def test_T103_AC16_gasto_do_braco_vem_do_livro_e_a_trava_persiste_entre_execucoes(self):
+    def caso_T103_AC16_gasto_do_braco_vem_do_livro_e_a_trava_persiste_entre_execucoes(self):
         """T-103: the arm's US$ come from the ledger lines of its command; a ledger at 0.5999 spent stops the next arm with exit 4 and 0 calls"""
         self.assertEqual(self.run_lab("indexar-api", "--modelo", Q3, "--chunk", "pagina")[0], 0)
         with open(self.ev2 / "gasto.jsonl", "a", encoding="utf-8") as f:

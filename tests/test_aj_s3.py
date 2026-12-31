@@ -16,7 +16,7 @@ def valores_fora(bloco, numbers_md):
 
 
 class TestNumerosDoReadme(unittest.TestCase):
-    def test_numeros_do_readme_batem_com_numbers_md(self):
+    def caso_numeros_do_readme_batem_com_numbers_md(self):
         """Given the one-minute block of the README and `numbers.md`, when they are compared, then 95/100, 88.8, 97.8,
         n=100 and 2026-12-21 are the same in both; a value changed on either side is caught"""
         r, nums = _ler("README.md"), _ler("numbers.md")

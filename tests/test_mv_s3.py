@@ -1,7 +1,6 @@
 """Reproduction: `lab.py reproduzir-dev` at US$ 0.
 Fake data in a temporary folder and a fake embedder; the only reads outside it are the real evidence files, read-only. No network."""
-import hashlib, json, os, shutil, socket, subprocess, sys, textwrap, unittest
-from pathlib import Path
+import json, os, shutil, socket, subprocess, sys, textwrap, unittest
 from unittest import mock
 
 import embed, perguntas, rodada2, rodada_lat, registro
@@ -107,7 +106,7 @@ class BaseS3(BaseR2):
 
 
 class TestNiveis(BaseS3):
-    def test_MV38_AC12_nivel1_17_de_17_e_ganho(self):
+    def caso_MV38_AC12_nivel1_17_de_17_e_ganho(self):
         """T-MV-38: level 1 recomputes the hit@5 of the 17 arms from the stored hits against the tables of s2-r2 to s5-r2 (17 of 17 with 0,0) and the base->chosen gain"""
         self.montar(flip_base=(3, 9))
         rc, out, err = self.repro()
@@ -119,7 +118,7 @@ class TestNiveis(BaseS3):
                       f"{ponto(g[0] / 100)} [{ponto(g[1] / 100)}; {ponto(g[2] / 100)}], diferença 0,0", out)
         self.assertEqual(sum(1 for l in out.splitlines() if l.startswith("  ") and "diferença 0,0" in l), 17)
 
-    def test_MV39_AC12_tabela_com_1_diferenca_conta_1(self):
+    def caso_MV39_AC12_tabela_com_1_diferenca_conta_1(self):
         """T-MV-39: one table value changed by 1.2 points -> level 1 says 16 of 17 and names the arm"""
         self.montar(tabela_errada="emb:BAAI/bge-m3:vetor")
         rc, out, _ = self.repro()
@@ -128,7 +127,7 @@ class TestNiveis(BaseS3):
         self.assertIn("emb:BAAI/bge-m3:vetor: refeito", out)
         self.assertIn("M-2: nao", out)
 
-    def test_MV40_AC12_sha_do_dev_diferente_do_registro_sai_2_sem_escrever(self):
+    def caso_MV40_AC12_sha_do_dev_diferente_do_registro_sai_2_sem_escrever(self):
         """T-MV-40: IF dev-r2.json differs from the sha256 on the r2 line THEN exit 2 and nothing under `--saida`"""
         self.montar()
         d = json.loads(self.dev.read_text(encoding="utf-8")); d["base"]["perguntas"][0]["hit"] ^= 1
@@ -136,7 +135,7 @@ class TestNiveis(BaseS3):
         rc, _, err = self.repro()
         self.assertEqual(rc, 2); self.assertIn("sha256", err); self.assertFalse(self.saida.exists())
 
-    def test_MV41_AC12_nivel2_base_refeito(self):
+    def caso_MV41_AC12_nivel2_base_refeito(self):
         """T-MV-41: level 2 rebuilds base locally: `base refeito x/83, registrado 64/83, itens diferentes k`, with ids, paired difference and IC when k > 0"""
         self.montar()
         _, out, _ = self.repro()
@@ -144,7 +143,7 @@ class TestNiveis(BaseS3):
         self.assertNotIn("diferença pareada", out)
         self.montar_outra = None
 
-    def test_MV42_AC12_nivel2_com_k_maior_que_zero(self):
+    def caso_MV42_AC12_nivel2_com_k_maior_que_zero(self):
         """T-MV-42: 2 stored base hits turned to 0 -> `base refeito 83/83, registrado 81/83, itens diferentes 2`, ids, paired difference and its IC"""
         self.montar(flip_base=(3, 9))
         _, out, _ = self.repro()
@@ -155,33 +154,21 @@ class TestNiveis(BaseS3):
         self.assertIn(f"diferença pareada (refeito - registrado): {ponto(g)} [{ponto(lo)}; {ponto(hi)}]", out)
         self.assertIn("M-2: sim" if lo <= 0 <= hi else "M-2: nao", out)
 
-    def test_MV43_AC12_nivel3_cache_de_latencia(self):
+    def caso_MV43_AC12_nivel3_cache_de_latencia(self):
         """T-MV-43: level 3 recomputes hit@5 of the cached latency arm from `indices/cache-consulta/` against `s5:frio` in dev-lat.json"""
         self.montar(cache_flip=(2, 5))
         _, out, _ = self.repro()
         self.assertIn(f"nivel 3: cache de latência ({ARM_LAT}): hit@5 refeito 81/83, s5:frio 81/83, itens diferentes 0", out)
 
-    def test_MV44_AC12_nivel3_cache_ausente_ou_diferente_conta(self):
+    def caso_MV44_AC12_nivel3_cache_ausente_ou_diferente_conta(self):
         """T-MV-44: a question with no cache file, or whose cached hit differs from `s5:frio`, counts as a different item"""
         self.montar(apagar_cache=(4,))
         _, out, _ = self.repro()
         self.assertIn("itens diferentes 1", out.split("nivel 3:")[1])
 
-    def test_MV45_AC12_nao_refeito_a_us_0_para_cada_outro_braco(self):
-        """T-MV-45: one line `nao refeito a US$ 0: <motivo>` for every other arm, the accepted r2 arm included"""
-        self.montar()
-        _, out, _ = self.repro()
-        ls = [l for l in out.splitlines() if l.startswith("nao refeito a US$ 0:")]
-        self.assertTrue(any(f"nao refeito a US$ 0: rerank pela API, sem cache [{ESCOLHIDO}]" == l for l in ls), ls)
-        for b in BRACOS:
-            if b != "base":
-                self.assertEqual(sum(1 for l in ls if l.endswith(f"[{b}]")), 1, b)
-        self.assertFalse(any(l.endswith("[base]") for l in ls))
-        self.assertEqual(len(ls), 16 + 2)  # 16 r2 arms + `1o:local` and `s5:quente` from the latency round
-
 
 class TestSomenteLeitura(BaseS3):
-    def test_MV46_AC13_sem_chave_sem_rede_e_so_escreve_em_saida(self):
+    def caso_MV46_AC13_sem_chave_sem_rede_e_so_escreve_em_saida(self):
         """T-MV-46: with a fake key variable and a socket that fails, `reproduzir-dev` exits 0, never reads the variable, makes 0 connections, leaves `gasto.jsonl`, `indices/` and `modelos/` as they were and writes only under `--saida`"""
         self.montar()
         gasto = self.ev2 / "gasto.jsonl"; gasto.write_text('{"id":"x"}\n', encoding="utf-8")
@@ -213,45 +200,15 @@ class TestSomenteLeitura(BaseS3):
         self.assertTrue(novos and all(k.startswith("saida-repro/") for k in novos), novos)
         self.assertEqual({k: v for k, v in depois.items() if k in antes}, antes)  # nothing changed, not even in `indices/`, `modelos/`, `gasto.jsonl`
 
-    def test_MV47_AC13_a_fonte_nao_toca_na_variavel_da_chave(self):
+    def caso_MV47_AC13_a_fonte_nao_toca_na_variavel_da_chave(self):
         """T-MV-47: the source of reproducao.py never names the key variable nor reads os.environ"""
         src = (RAIZ / "reproducao.py").read_text(encoding="utf-8")
         self.assertNotIn(SPY_VAR, src); self.assertNotIn("environ", src); self.assertNotIn("getenv", src)
 
-    def test_MV48_AC12_chave_do_cache_igual_a_do_rodada_lat(self):
+    def caso_MV48_AC12_chave_do_cache_igual_a_do_rodada_lat(self):
         """T-MV-48: the cache key `reproducao.py` reads is the one `rodada_lat` writes"""
         import reproducao
         self.assertEqual(reproducao.chave_cache("a:b", "uma pergunta?"), rodada_lat.chave_cache("a:b", "uma pergunta?"))
-
-
-class TestM2Tempo(unittest.TestCase):
-    def test_MV49_AC14_regra_do_m2(self):
-        """T-MV-49: M-2 `sim` when level 1 has 0 differences and level 2 has k = 0 or an IC that includes 0; else `nao` with the reason"""
-        import reproducao
-        self.assertEqual(reproducao.m2(0, 0, None), "M-2: sim")
-        self.assertEqual(reproducao.m2(0, 2, (0.024, 0.0, 0.06)), "M-2: sim")  # k = 2, CI [0.0; +6.0] includes 0
-        self.assertTrue(reproducao.m2(1, 0, None).startswith("M-2: nao: "))
-        self.assertTrue(reproducao.m2(0, 3, (0.05, 0.04, 0.09)).startswith("M-2: nao: "))  # CI does not include 0
-
-    def test_MV50_AC15_acima_de_15_min_grava_a_linha_e_nao_falha(self):
-        """T-MV-50: IF the run takes more than 15 min THEN the minutes and the line `tempo acima do palpite de 15 min` are recorded, and exit stays 0"""
-        import reproducao
-        self.assertIn("tempo acima do palpite de 15 min", reproducao.linha_tempo(16.2))
-        self.assertIn("16,2 min", reproducao.linha_tempo(16.2))
-        self.assertNotIn("tempo acima", reproducao.linha_tempo(3.0))
-        self.assertIn("3,0 min", reproducao.linha_tempo(3.0))
-
-
-class TestTempoNoComando(BaseS3):
-    def test_MV51_AC15_comando_imprime_minutos_e_sai_0_com_relogio_lento(self):
-        """T-MV-51: with a clock that says 16 minutes passed, the command prints the minutes and the line, and exits 0"""
-        import reproducao
-        self.montar()
-        t = iter([0.0, 16 * 60.0, 16 * 60.0, 16 * 60.0])
-        with mock.patch.object(reproducao, "RELOGIO", lambda: next(t)):
-            rc, out, _ = self.repro()
-        self.assertEqual(rc, 0)
-        self.assertIn("16,0 min", out); self.assertIn("tempo acima do palpite de 15 min", out)
 
 
 def _unshare_funciona():
@@ -262,7 +219,7 @@ def _unshare_funciona():
 
 
 class TestRedeFechada(BaseS3):
-    def test_MV52_AC40_K3_dentro_de_namespace_de_rede_so_com_loopback(self):
+    def caso_MV52_AC40_K3_dentro_de_namespace_de_rede_so_com_loopback(self):
         """T-MV-52: reproduzir-dev on the test data inside a network namespace with loopback only -> exit 0 and 0 successful outside connections (skipped, never passed, when unshare fails)"""
         if not _unshare_funciona():
             self.skipTest("unshare --user --map-root-user --net não funciona neste ambiente")

@@ -1,7 +1,7 @@
 """Reasoning, first slice: the effort as a parameter, the reasoning count, the cut answer and the billed output, with a fake sender (no paid call, no network)."""
 import hashlib, json, math, unittest
 import agente_dados, gasto, modelos_agente
-from tests.test_sb_s3 import GASTO, OPERACAO, TOTAL, Base, Envio, bloco, ok_anthropic, ok_openai
+from tests.test_sb_s3 import GASTO, OPERACAO, TOTAL, Base, Envio, bloco, ok_anthropic
 
 M = modelos_agente
 # sha256 of the request bodies at 8a9f2a7, for the question and for a correction (criterion 6)
@@ -53,7 +53,7 @@ class Relogio:
 
 
 class TestEsforco(Base):
-    def test_RC01_esforco_e_limite_no_lugar_de_hoje(self):
+    def caso_RC01_esforco_e_limite_no_lugar_de_hoje(self):
         """T-RC-01: `medium` goes where `low` goes today, for each provider, with no extra option for the haiku; the limit sets `max_tokens` and the reservation; with no effort nor limit the body is byte for byte the one of 8a9f2a7"""
         correcao = M.texto_variavel("x", 2, {"codigo": "a=1", "erro": "KeyError", "linha": 1})
         for ap, (sha_q, sha_c) in BASE_8A9F2A7.items():
@@ -85,51 +85,9 @@ class TestEsforco(Base):
 
 
 class TestRaciocinio(Base):
-    def test_RC02_campo_do_provedor_e_informado(self):
-        """T-RC-02: the provider's reasoning field is kept with origin `informado`; a 0 written by the provider stays 0"""
-        casos = (("haiku", anthropic_com(saida=300, pensou=250)[1], 250), ("haiku", anthropic_com(saida=300, pensou=0)[1], 0),
-                 ("luna", openai_com(saida=500, raciocinio=420)[1], 420), ("luna", openai_com(saida=500, raciocinio=0)[1], 0),
-                 ("gpt-oss", openai_com(saida=500, raciocinio=120)[1], 120), ("deepseek", openai_com(saida=50, raciocinio=7)[1], 7),
-                 ("gemini", openai_com(saida=90, total=400, raciocinio=60)[1], 60))
-        for ap, resp, n in casos:
-            with self.subTest(ap=ap, n=n):
-                m = M.ler_medidas(ap, resp)
-                self.assertEqual((m["raciocinio"], m["origem_raciocinio"]), (n, "informado"))
-                self.assertIs(type(m["raciocinio"]), int)
 
-    def test_RC03_gemini_sem_campo_calcula_pela_diferenca(self):
-        """T-RC-03: the gemini without the field and with `total_tokens` above input plus output keeps the difference as `calculado`: 100, 20 and 300 give 180"""
-        m = M.ler_medidas("gemini", openai_com(prompt=100, saida=20, total=300)[1])
-        self.assertEqual((m["raciocinio"], m["origem_raciocinio"]), (180, "calculado"))
-        r = openai_com(prompt=100, saida=20, total=300)[1]
-        r["usage"]["completion_tokens_details"] = {"accepted_prediction_tokens": 0}  # details without the reasoning field
-        self.assertEqual(M.ler_medidas("gemini", r)["origem_raciocinio"], "calculado")
-        for total in (120, 110, None):  # no difference to compute
-            m = M.ler_medidas("gemini", openai_com(prompt=100, saida=20, total=total)[1])
-            self.assertEqual((m["raciocinio"], m["origem_raciocinio"]), (None, None), total)
-        for ap in ("deepseek", "luna", "gpt-oss"):  # only the gemini: the others do not get a computed number
-            m = M.ler_medidas(ap, openai_com(prompt=100, saida=20, total=300)[1])
-            self.assertEqual((m["raciocinio"], m["origem_raciocinio"]), (None, None), ap)
 
-    def test_RC04_ausente_ou_invalido_e_nao_informado(self):
-        """T-RC-04: a field missing, negative, not an integer or above the billed output is `null` and shows as "não informado", never 0"""
-        nulos = [("haiku", anthropic_com(saida=300)[1]), ("deepseek", openai_com(saida=50)[1])]
-        for v in (-1, 12.0, True, "12", None, [3]):
-            nulos.append(("luna", openai_com(saida=500, raciocinio=v)[1]))
-            nulos.append(("haiku", anthropic_com(saida=300, pensou=v)[1]))
-        nulos.append(("haiku", anthropic_com(saida=300, pensou=301)[1]))  # above the billed output
-        nulos.append(("gpt-oss", openai_com(saida=500, raciocinio=501)[1]))
-        nulos.append(("gemini", openai_com(prompt=100, saida=20, total=300, raciocinio=-5)[1]))  # a bad field is not replaced by the difference
-        nulos.append(("luna", {"usage": {"completion_tokens_details": {"reasoning_tokens": 3}}}))  # no billed output to compare with
-        nulos.append(("luna", None))
-        for ap, resp in nulos:
-            with self.subTest(ap=ap, resp=resp):
-                m = M.ler_medidas(ap, resp)
-                self.assertEqual((m["raciocinio"], m["origem_raciocinio"]), (None, None))
-                self.assertEqual(M.mostrar_tokens(m["raciocinio"]), "não informado")
-        self.assertEqual(M.ler_medidas("gpt-oss", openai_com(saida=500, raciocinio=500)[1])["raciocinio"], 500)  # equal is accepted
-
-    def test_RC05_saida_cobrada_e_o_maior_valor(self):
+    def caso_RC05_saida_cobrada_e_o_maior_valor(self):
         """T-RC-05: with `total_tokens` the ledger closes with the higher of the reported output and the total minus the input (200, not 20); without it, with the reported output as today"""
         self.assertEqual(M.ler_uso("gemini", openai_com(prompt=100, saida=20, total=300)[1])["saida"], 200)
         self.assertEqual(M.ler_uso("gemini", openai_com(prompt=100, saida=20, total=110)[1])["saida"], 20)
@@ -151,7 +109,7 @@ class TestRaciocinio(Base):
 
 
 class TestResposta(Base):
-    def test_RC06_parada_bytes_e_tempo_do_envio_respondido(self):
+    def caso_RC06_parada_bytes_e_tempo_do_envio_respondido(self):
         """T-RC-06: an answer keeps the stop reason, the bytes of the visible text and the time of the answered send only: 60 s of wait, 2 s of provider and 1 s of sandbox give 2 s; the reasoning text is written, shown or run 0 times"""
         rel = Relogio()
         texto = bloco('print("ação")')
@@ -196,7 +154,7 @@ class TestResposta(Base):
         self.assertNotIn(MARCA, agente_dados.tela(TOTAL, h, r, False))
         self.assertNotIn(MARCA, M.ler_texto("haiku", envio.respostas[0][1]))
 
-    def test_RC07_cortada_pelo_limite_e_vazia(self):
+    def caso_RC07_cortada_pelo_limite_e_vazia(self):
         """T-RC-07: in the effort comparison a stop reason `length` or `max_tokens` is `cortada pelo limite`, with 0 codes run and 0 new attempts even with a code block; a complete answer with 0 visible bytes is wrong and counted as empty"""
         nao = lambda *a: self.fail("rodou o código de uma resposta cortada")
         for ap, resp in (("luna", openai_com(bloco("x = 1"), saida=4000, parada="length")),

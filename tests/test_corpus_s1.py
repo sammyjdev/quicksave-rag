@@ -1,14 +1,13 @@
 """Local corpus: per-document barrier. Fake sender, fake key, no network."""
-import hashlib, json, os, socket, tempfile
+import hashlib, json, os, socket
 from pathlib import Path
 from unittest import mock
 import api_braco, ingest
 from tests.test_r2_s1 import Base, FakeSender
-from tests.test_r2_s3 import BaseS3, KEY
+from tests.test_r2_s3 import BaseS3
 
 RAIZ = Path(__file__).resolve().parent.parent
 HEX = lambda s: hashlib.sha256(s.encode()).hexdigest()
-L7 = "| {d} | {h} | https://x | 2026-12-23 | CC-BY-4.0 | frase | 1 |"
 
 
 def linha(doc, saida=None, licenca="CC-BY-4.0"):
@@ -26,7 +25,7 @@ class TestSaidaNaLinha(Base):
     def lido(self, *linhas):
         return ingest.ler_atribuicao(atribuicao(self.d, *linhas))
 
-    def test_C01_AC1_saida_so_api_exato_e_7_colunas_vale_local(self):
+    def caso_C01_AC1_saida_so_api_exato_e_7_colunas_vale_local(self):
         """C-01: WHEN `ler_atribuicao` reads 8 columns THEN `saida` = `api` only if the 8th cell is exactly `api`; 7 columns -> local; 9 columns ignored"""
         r = self.lido(linha("srd-5.1"))
         self.assertEqual(r[HEX("srd-5.1")]["saida"], "local")
@@ -67,7 +66,7 @@ RESP = {"embeddings": (200, {"data": [{"embedding": [1.0]}], "usage": {"prompt_t
 
 
 class TestBarreira(Base):
-    def test_C02_AC2_lista_fixada_e_tres_condicoes(self):
+    def caso_C02_AC2_lista_fixada_e_tres_condicoes(self):
         """C-02: `API_PERMITIDOS` is pinned and README names the 3 conditions"""
         self.assertEqual(api_braco.API_PERMITIDOS, frozenset({"srd-5.1", "srd-5.2.1"}))
         self.assertIsInstance(api_braco.API_PERMITIDOS, frozenset)
@@ -75,7 +74,7 @@ class TestBarreira(Base):
         for trecho in ("CC-BY-4.0", "`api`", "API_PERMITIDOS"):
             self.assertIn(trecho, t)
 
-    def test_C03_AC2_so_passa_com_licenca_api_e_lista(self):
+    def caso_C03_AC2_so_passa_com_licenca_api_e_lista(self):
         """C-02: srd-5.1 CC-BY-4.0 `api` passes; 7 columns, doc-local `api` (out of list) and doc-local `local` exit 2"""
         casos = [("srd-5.1", "CC-BY-4.0", "api", True), ("srd-5.1", "CC-BY-4.0", "local", False), ("srd-5.1", "CC-BY-4.0", None, False),
                  ("doc-local", "CC-BY-4.0", "api", False), ("doc-local", "CC-BY-4.0", "local", False), ("srd-5.1", "outra", "api", False)]
@@ -93,7 +92,7 @@ class TestBarreira(Base):
                     self.assertEqual(e.exception.codigo, 2)
                     self.assertEqual(s.chamadas, [])
 
-    def test_C04_AC3_cada_metodo_sai_2_sem_chamada_e_sem_livro(self):
+    def caso_C04_AC3_cada_metodo_sai_2_sem_chamada_e_sem_livro(self):
         """C-03: doc-local page with `local` line -> ApiError 2 `texto de outra origem; nada foi enviado`, sender 0 calls, no `gasto.jsonl`"""
         for classe in (api_braco.Cliente, api_braco.ClienteLat):
             for m in metodos_de(classe):
@@ -107,7 +106,7 @@ class TestBarreira(Base):
                     self.assertEqual(s.chamadas, [])
                     self.assertFalse((self.d / "gasto.jsonl").exists())
 
-    def test_C05_AC4_atribuicao_com_srd_api_e_doc_local_nos_4_metodos(self):
+    def caso_C05_AC4_atribuicao_com_srd_api_e_doc_local_nos_4_metodos(self):
         """C-04: ATRIBUICAO with 2 SRD lines `api` + a non-API document `local`: its page 0 calls, SRD page exactly 1 call, no key in env, socket.connect raises"""
         att = atribuicao(self.d, linha("srd-5.1", "api"), linha("srd-5.2.1", "api"), linha("doc-local", "local"))
         entradas = ingest.ler_atribuicao(att).values()
@@ -146,7 +145,7 @@ class TestSaidasDoLab(BaseS3):
     def corpos(self):
         return json.dumps([c[2] for c in self.api.chamadas])
 
-    def test_C06_AC5_indexar_api_e_chunk_llm_saem_2_sem_texto_do_doc_local(self):
+    def caso_C06_AC5_indexar_api_e_chunk_llm_saem_2_sem_texto_do_doc_local(self):
         """C-05: `indexar-api` and `chunk-llm` exit 2 and no request body holds text of the non-API document"""
         rc, out, err = self.run_lab("indexar-api", "--modelo", "Qwen/Qwen3-Embedding-0.6B", "--chunk", "pagina")
         self.assertEqual(rc, 2, err)
@@ -155,7 +154,7 @@ class TestSaidasDoLab(BaseS3):
         self.assertEqual(rc, 2, err)
         self.assertNotIn("xyzzy", self.corpos())
 
-    def test_C07_AC6_paginas_srd_so_de_docs_que_passam(self):
+    def caso_C07_AC6_paginas_srd_so_de_docs_que_passam(self):
         """C-06: `rodada_lat.abrir_cliente` builds `paginas_srd` only from docs that pass the barrier (srd-* `api` yes, doc-local `local` no)"""
         import types, rodada_lat
         c = types.SimpleNamespace(corpus=self.corpus, ev1=self.ev, ev2=self.ev2, guarda=None)

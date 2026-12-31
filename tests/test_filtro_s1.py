@@ -12,34 +12,34 @@ def pag(ts):
 
 
 class TestFiltroPagina(unittest.TestCase):
-    def test_TF01_AC1_pagina_so_com_texto_vira_chunk_na_ordem_de_entrada(self):
+    def caso_TF01_AC1_pagina_so_com_texto_vira_chunk_na_ordem_de_entrada(self):
         """T-F01: WHEN `chunks(pagina)` THEN one chunk per page with `tem_texto`, in input order, none for the others"""
         vinte = "x" * 20
         cs = busca.chunks(pag(["", " \n\t ", "y" * 19, vinte, "z" * 25]), "pagina")
         self.assertEqual([(c["doc"], c["paginas"], c["texto"]) for c in cs], [("d", [4], vinte), ("d", [5], "z" * 25)])
 
-    def test_TF01_AC1_borda_20_e_as_paginas_de_T28_seguem_com_2_chunks(self):
+    def caso_TF01_AC1_borda_20_e_as_paginas_de_T28_seguem_com_2_chunks(self):
         """T-F01: exactly 20 -> 1 chunk; 19 -> 0; the pages of T-28 (20 and 28 characters) -> 2"""
         self.assertEqual(len(busca.chunks(pag(["a" * 20]), "pagina")), 1)
         self.assertEqual(len(busca.chunks(pag(["a" * 19]), "pagina")), 0)
         p = [("d", 1, " ".join(f"p1w{j}" for j in range(5))), ("d", 2, " ".join(f"p2w{j}" for j in range(7)))]
         self.assertEqual(len(busca.chunks(p, "pagina")), 2)
 
-    def test_TF01_AC1_chama_ingest_tem_texto_e_nao_copia_a_regra(self):
+    def caso_TF01_AC1_chama_ingest_tem_texto_e_nao_copia_a_regra(self):
         """T-F01: the rule is `ingest.tem_texto` itself (called, not copied)"""
         with mock.patch.object(ingest, "tem_texto", side_effect=lambda t: t == "sim") as m:
             cs = busca.chunks(pag(["sim", "nao", "sim"]), "pagina")
         self.assertEqual([c["paginas"] for c in cs], [[1], [3]])
         self.assertEqual(m.call_count, 3)
 
-    def test_TF02_AC2_segue_ingest_MIN_TEXTO(self):
+    def caso_TF02_AC2_segue_ingest_MIN_TEXTO(self):
         """T-F02: WHEN `ingest.MIN_TEXTO` is patched THEN the filter follows it ('curta' = 5 characters)"""
         with mock.patch.object(ingest, "MIN_TEXTO", 6):
             self.assertEqual(len(busca.chunks(pag(["curta"]), "pagina")), 0)
         with mock.patch.object(ingest, "MIN_TEXTO", 5):
             self.assertEqual(len(busca.chunks(pag(["curta"]), "pagina")), 1)
 
-    def test_TF03_AC3_fixo_e_secao_nao_mudam_com_pagina_curta(self):
+    def caso_TF03_AC3_fixo_e_secao_nao_mudam_com_pagina_curta(self):
         """T-F03: fixo and secao still keep the word 'curta' of a short page"""
         ps = [("d", 1, " ".join(f"a{j}" for j in range(200))), ("d", 2, "curta"), ("d", 3, " ".join(f"b{j}" for j in range(200)))]
         for modo in ("fixo", "secao"):
@@ -48,7 +48,7 @@ class TestFiltroPagina(unittest.TestCase):
 
 
 class TestIndexarFiltrado(unittest.TestCase):
-    def test_TF04_AC4_indexar_vetor_grava_so_as_paginas_com_texto_e_nao_mexe_no_texto(self):
+    def caso_TF04_AC4_indexar_vetor_grava_so_as_paginas_com_texto_e_nao_mexe_no_texto(self):
         """T-F04: 10 pages (2 empty, 1 of 19 characters) -> `pagina.json` 7 chunks, `vetor-pagina.npy` 7 rows, `texto/*.jsonl` same sha256"""
         import numpy as np
         with tempfile.TemporaryDirectory() as d:

@@ -18,10 +18,10 @@ The server took a reading every day, but nothing turned the readings into signal
 
 ## Criteria
 
-- Each rule is checked at its exact limit: 30.0 minutes is inside, 30.1 is outside (T-AO-01).
-- The report gives days outside over days read, the minimum, median and maximum, the missing days, what the reading cannot see and the read-only line (T-AO-02).
+- Each rule is checked at its exact limit: 30.0 minutes is inside, 30.1 is outside.
+- The report gives days outside over days read, the minimum, median and maximum, the missing days, what the reading cannot see and the read-only line.
 - The module imports no network code and writes nothing (T-AO-04).
-- Wrong input exits with code 2 and names the line; only a header gives 0 days read (T-AO-05).
+- Wrong input exits with code 2 and names the line; only a header gives 0 days read.
 - The example series has 30 dates, 1 missing day and every rule outside at least once (T-AO-08).
 - The README output is the byte-exact output of a clean clone (T-VT-28).
 

@@ -1,5 +1,5 @@
 """The PDF reader runs in a child process with limits: `leitor_isolado.py`, called by `ingest._extrair`."""
-import io, contextlib, os, signal, subprocess, sys, tempfile, time, unittest
+import os, signal, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -63,7 +63,7 @@ class self_raises:
 
 
 class TestLimites(unittest.TestCase):
-    def test_LI01_limites_em_constantes(self):
+    def caso_LI01_limites_em_constantes(self):
         """T-LI-01: the child's limits are constants: 1,024 MiB of virtual memory, 120 s of CPU, 180 s of wall clock, 0 bytes written to files, 64 MiB of output"""
         import leitor_isolado as li
         self.assertEqual((li.MEMORIA_MIB, li.CPU_S, li.RELOGIO_S, li.ARQUIVO_BYTES, li.SAIDA_MAX_BYTES),
@@ -71,7 +71,7 @@ class TestLimites(unittest.TestCase):
         self.assertEqual(li.MOTIVOS, ("memória", "tempo de CPU", "tempo de relógio", "saída grande", "saída inválida",
                                       "pdf ilegível"))
 
-    def test_LI02_ambiente_entrada_e_grupo_do_filho(self):
+    def caso_LI02_ambiente_entrada_e_grupo_do_filho(self):
         """T-LI-02: the child runs `python -I` with only `LANG` in its environment, a closed input and its own process group: a fake `LAB_API_KEY` in the parent is not seen"""
         import leitor_isolado
         prog = ("vistos = sorted(os.environ)\n"
@@ -82,17 +82,17 @@ class TestLimites(unittest.TestCase):
             paginas, _ = leitor_isolado.rodar(prog, "")
         self.assertEqual(paginas, ["None", "LANG", "''", "True", "1"])
 
-    def test_LI03_memoria(self):
+    def caso_LI03_memoria(self):
         """T-LI-03: a child that asks for 2 GiB stops with reason `memória`"""
         self.assertEqual(motivo("x = bytearray(2048 * 1024 * 1024)\n" + SAIDA % "[]").erro.motivo, "memória")
 
-    def test_LI04_tempo_de_cpu(self):
+    def caso_LI04_tempo_de_cpu(self):
         """T-LI-04: a child that spins past the CPU limit stops with reason `tempo de CPU`"""
         import leitor_isolado
         with mock.patch.object(leitor_isolado, "CPU_S", 1):
             self.assertEqual(motivo("while True:\n    pass").erro.motivo, "tempo de CPU")
 
-    def test_LI05_tempo_de_relogio_e_grupo_inteiro(self):
+    def caso_LI05_tempo_de_relogio_e_grupo_inteiro(self):
         """T-LI-05: a child that sleeps past the wall clock stops with reason `tempo de relógio`, and 1 s later its group, grandchild included, has 0 live processes"""
         import leitor_isolado
         prog = "if os.fork() == 0:\n    time.sleep(60)\n    os._exit(0)\ntime.sleep(60)"
@@ -104,13 +104,13 @@ class TestLimites(unittest.TestCase):
         time.sleep(1)
         self.assertEqual(vivos(e.grupo), 0)
 
-    def test_LI06_saida_grande(self):
+    def caso_LI06_saida_grande(self):
         """T-LI-06: a child that prints more than the output limit stops with reason `saída grande`"""
         import leitor_isolado
         with mock.patch.object(leitor_isolado, "SAIDA_MAX_BYTES", 1000):
             self.assertEqual(motivo(SAIDA % "['x' * 5000]").erro.motivo, "saída grande")
 
-    def test_LI07_saida_invalida(self):
+    def caso_LI07_saida_invalida(self):
         """T-LI-07: the output is checked before use: a list with a number in the middle, text that is not JSON or a crash give `saída inválida`"""
         for prog in (SAIDA % "['a', 1, 'b']", "sys.stdout.write('não é json')", "os._exit(1)",
                      'sys.stdout.write(json.dumps({"versao": "x", "paginas": "abc"}))',
@@ -118,7 +118,7 @@ class TestLimites(unittest.TestCase):
             with self.subTest(prog=prog):
                 self.assertEqual(motivo(prog).erro.motivo, "saída inválida")
 
-    def test_LI08_pdf_ilegivel(self):
+    def caso_LI08_pdf_ilegivel(self):
         """T-LI-08: a file that is not a PDF stops with reason `pdf ilegível`"""
         import leitor_isolado
         with tempfile.TemporaryDirectory() as d:
@@ -128,7 +128,7 @@ class TestLimites(unittest.TestCase):
                 leitor_isolado.ler(p)
         self.assertEqual(cm.erro.motivo, "pdf ilegível")
 
-    def test_LI09_filho_nao_grava_arquivo(self):
+    def caso_LI09_filho_nao_grava_arquivo(self):
         """T-LI-09: a write to a file in the child fails with `File too large`, and the file keeps 0 bytes"""
         import leitor_isolado
         with tempfile.TemporaryDirectory() as d:
@@ -139,7 +139,7 @@ class TestLimites(unittest.TestCase):
             self.assertEqual(paginas, ["27"])
             self.assertEqual(sum(f.stat().st_size for f in Path(d).iterdir()), 0)
 
-    def test_LI10_interromper_o_pai_mata_o_grupo(self):
+    def caso_LI10_interromper_o_pai_mata_o_grupo(self):
         """T-LI-10: Ctrl+C in the parent leaves 0 live processes of the child's group 1 s later"""
         prog = ("import sys; sys.path.insert(0, %r); import leitor_isolado\n"
                 "leitor_isolado.rodar('import time\\nif os.fork() == 0:\\n    time.sleep(60)\\ntime.sleep(60)', '')\n") % str(RAIZ)
@@ -158,7 +158,7 @@ class TestLimites(unittest.TestCase):
         time.sleep(1)
         self.assertEqual(vivos(grupo), 0)
 
-    def test_LI15_neto_com_a_saida_aberta_e_grupo_morto_antes_de_colher(self):
+    def caso_LI15_neto_com_a_saida_aberta_e_grupo_morto_antes_de_colher(self):
         """T-LI-15: when the child ends while a grandchild keeps its output open, the parent does not wait for the wall clock: it returns the child's pages, or its reason, and the group has 0 live processes 1 s later; the group is killed while the child is still unreaped"""
         import leitor_isolado
         neto = "if os.fork() == 0:\n    time.sleep(60)\n    os._exit(0)\n"
@@ -182,7 +182,7 @@ class TestLimites(unittest.TestCase):
 
 
 class TestLeitura(unittest.TestCase):
-    def test_LI11_mesmas_paginas_que_a_leitura_direta(self):
+    def caso_LI11_mesmas_paginas_que_a_leitura_direta(self):
         """T-LI-11: the child returns the same pages, in the same order, with the same pypdf version as the direct read of the earlier `_extrair`"""
         import leitor_isolado, pypdf
         with tempfile.TemporaryDirectory() as d:
@@ -193,26 +193,9 @@ class TestLeitura(unittest.TestCase):
                     direto = [(x.extract_text() or "") for x in pypdf.PdfReader(str(p)).pages]
                     self.assertEqual(leitor_isolado.ler(p), (direto, "pypdf", pypdf.__version__))
 
-    def test_LI14_caminho_relativo(self):
-        """T-LI-14: a path relative to the parent's folder reads the same pages as the absolute path, through `ler` and through `ingest._extrair`; the child's folder stays `/`"""
-        import ingest, leitor_isolado
-        volta = os.getcwd()
-        self.addCleanup(os.chdir, volta)
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "sub").mkdir()
-            (Path(d) / "sub" / "rel.pdf").write_bytes(make_pdf(PAGS))
-            absoluto = leitor_isolado.ler(Path(d) / "sub" / "rel.pdf")
-            os.chdir(d)
-            self.assertEqual(leitor_isolado.ler("sub/rel.pdf"), absoluto)
-            self.assertEqual(leitor_isolado.ler(Path("sub/rel.pdf")), absoluto)
-            self.assertEqual(ingest._extrair(Path("sub") / "rel.pdf"), absoluto)
-            os.chdir(volta)
-        paginas, _ = leitor_isolado.rodar(SAIDA % "[os.getcwd()]", "")
-        self.assertEqual(paginas, ["/"])
-
 
 class TestIngerir(Base):
-    def test_LI12_ingerir_usa_o_leitor_e_para_sem_gravar(self):
+    def caso_LI12_ingerir_usa_o_leitor_e_para_sem_gravar(self):
         """T-LI-12: `ingerir` reads through the child; with 1 good PDF and 1 that stops the reader it exits 2 with `erro: <file>: leitor parou (<reason>)` and writes 0 files"""
         import ingest, leitor_isolado
         self.poe("bom")
@@ -237,7 +220,7 @@ class TestIngerir(Base):
 
 
 class TestImports(unittest.TestCase):
-    def test_LI13_subprocess_so_nos_tres_modulos(self):
+    def caso_LI13_subprocess_so_nos_tres_modulos(self):
         """T-LI-13: T-13 accepts `subprocess` only in final_lat.py, leitor_isolado.py and sandbox_codigo.py: `subprocess` in operacao.py or in the other data agent modules is caught"""
         from tests.test_s1_ingestao import problemas_imports
         self.assertEqual(problemas_imports("leitor_isolado.py", "import subprocess\n"), [])

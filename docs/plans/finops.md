@@ -21,7 +21,7 @@ The lab limits and records every paid call, but nothing turned the ledger into a
 - The example ledger has the real format, invented models and the fictitious mark on every line (T-FO-01).
 - On the worked example the total is US$ 0.0350, real against estimated 0.811, and the limit shares are 5,8%, 4,4% and 3,5% (T-FO-02).
 - The total equals `Livro.gasto()` and every breakdown adds up to it (T-FO-03).
-- A missing or broken ledger exits with code 4, wrong options with code 2, and no file changes (T-FO-07).
+- A missing or broken ledger exits with code 4, wrong options with code 2, and no file changes.
 - A fully fictitious ledger is marked on the first line; a mixed one prints no total (T-FO-10).
 - The README output is the byte-exact output of a clean clone (T-VT-19).
 

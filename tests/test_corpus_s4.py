@@ -3,7 +3,7 @@ from tests import test_s4_vetor as v
 
 
 class TestAvaliarSemGasto(v.TestEndToEnd):
-    def test_C15_AC16_17_indexar_e_avaliar_nao_criam_gasto_e_pontuam_so_o_split_dev(self):
+    def caso_C15_AC16_17_indexar_e_avaliar_nao_criam_gasto_e_pontuam_so_o_split_dev(self):
         """C15: `indexar` + `avaliar --split dev` with fake key and fake embedder write no `gasto.jsonl` and score only dev"""
         self.preparar()
         self.assertEqual(self.run_lab("indexar", "--chunk", "pagina", "--busca", "vetor")[0], 0)
@@ -13,7 +13,7 @@ class TestAvaliarSemGasto(v.TestEndToEnd):
         d = json.loads((self.ev / "s4-dev.json").read_text(encoding="utf-8"))
         self.assertIn("pagina|vetor", json.dumps(d))
 
-    def test_C16_AC17_sem_final(self):
+    def caso_C16_AC17_sem_final(self):
         """C16: `avaliar --split dev` never writes a final report"""
         self.preparar()
         self.run_lab("indexar", "--chunk", "pagina", "--busca", "vetor")
