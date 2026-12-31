@@ -11,3 +11,5 @@ rodada-*
 precos-*.json
 registro.jsonl
 *.chave
+.env
+*.pem

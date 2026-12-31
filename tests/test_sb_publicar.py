@@ -154,9 +154,9 @@ def _git(*args):
 
 class Ignorados(unittest.TestCase):
     def test_SB69_gitignore_cobre_os_nomes_de_dado_real(self):
-        """T-SB-69: .gitignore ignores ledger, run, price, record and key file names, not the fictitious example ledger, and 0 tracked files are ignored"""
+        """T-SB-69: .gitignore ignores ledger, run, price, record and key file names, `.env` and `*.pem` included, not the fictitious example ledger, and 0 tracked files are ignored"""
         ignorados = ["gasto-agente.jsonl", "gasto.jsonl", "sub/gasto-real.jsonl", "rodada-1.json", "rodada-1/x.md",
-                     "precos-agente.json", "registro.jsonl", "a.chave"]
+                     "precos-agente.json", "registro.jsonl", "a.chave", ".env", "certificado.pem"]
         for nome in ignorados:
             self.assertEqual(_git("check-ignore", "-q", "--no-index", nome).returncode, 0, nome)
         self.assertEqual(_git("check-ignore", "-q", "--no-index", "exemplos/gasto-ficticio.jsonl").returncode, 1)
