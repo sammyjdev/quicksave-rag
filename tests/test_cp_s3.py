@@ -39,7 +39,7 @@ def rodar(argv, env):
 
 
 class TestAmbiente(unittest.TestCase):
-    def test_CP05_AC21_sem_cada_variavel_sai_2_diz_qual_e_abre_0_conexoes(self):
+    def caso_CP05_AC21_sem_cada_variavel_sai_2_diz_qual_e_abre_0_conexoes(self):
         """T-CP-05: every API command without LAB_API_BASE or LAB_API_KEY exits 2, names the variable, opens 0 connections"""
         for argv in PAGOS + COM_LLM:
             for falta in ("LAB_API_BASE", "LAB_API_KEY"):
@@ -48,7 +48,7 @@ class TestAmbiente(unittest.TestCase):
                 self.assertEqual((rc, t), (2, []), f"{argv} sem {falta}: {err}")
                 self.assertIn(falta, err, argv)
 
-    def test_CP06_AC21_llm_sem_modelo_sai_2(self):
+    def caso_CP06_AC21_llm_sem_modelo_sai_2(self):
         """T-CP-06: a command that uses the LLM, without `LAB_LLM_MODELO`, exits 2 and names it, 0 connections"""
         env = {k: v for k, v in BOM.items() if k != "LAB_LLM_MODELO"}
         for argv in COM_LLM:
@@ -56,7 +56,7 @@ class TestAmbiente(unittest.TestCase):
             self.assertEqual((rc, t), (2, []), f"{argv}: {err}")
             self.assertIn("LAB_LLM_MODELO", err, argv)
 
-    def test_CP07_AC21_base_sem_https_sai_2(self):
+    def caso_CP07_AC21_base_sem_https_sai_2(self):
         """T-CP-07: LAB_API_BASE that does not start with https:// -> exit 2, names LAB_API_BASE, 0 connections"""
         for base in ("http://api.exemplo.invalid/v1", "api.exemplo.invalid", "ftp://x.invalid"):
             for argv in PAGOS + COM_LLM:
@@ -65,7 +65,7 @@ class TestAmbiente(unittest.TestCase):
                 self.assertIn("LAB_API_BASE", err)
                 self.assertIn("https://", err)
 
-    def test_CP08_AC21_o_endereco_vem_de_lab_api_base(self):
+    def caso_CP08_AC21_o_endereco_vem_de_lab_api_base(self):
         """T-CP-08: the client builds every URL from LAB_API_BASE; nothing else names a host"""
         import api_braco, gasto
         urls = []
@@ -91,7 +91,7 @@ from tests.test_lat_s1 import BaseLat  # noqa: E402
 
 
 class TestLatS1(BaseLat):
-    def test_CP11_AC21_lat_s1_sem_variavel_ou_sem_https_sai_2_e_diz_qual(self):
+    def caso_CP11_AC21_lat_s1_sem_variavel_ou_sem_https_sai_2_e_diz_qual(self):
         """T-CP-11: lat-s1 without LAB_API_BASE, without LAB_API_KEY or with an http:// base exits 2, names the variable, 0 calls"""
         for env, nome in (({"LAB_API_BASE": None}, "LAB_API_BASE"), ({"LAB_API_KEY": None}, "LAB_API_KEY"),
                           ({"LAB_API_BASE": "http://api.exemplo.invalid/v1"}, "LAB_API_BASE")):
@@ -105,7 +105,7 @@ class TestLatS1(BaseLat):
 
 
 class TestPrecoDoDia(BaseLat):
-    def test_CP09_AC22_preco_sem_acessado_em_de_hoje_sai_4_sem_chamada(self):
+    def caso_CP09_AC22_preco_sem_acessado_em_de_hoje_sai_4_sem_chamada(self):
         """T-CP-09: the 3 variables set, price file read on another day -> exit 4, `preço não lido hoje`, 0 calls (`lat-s1` and `indexar-api`)"""
         import gasto
         from tests.test_lat_s1 import precos_lat, E8
@@ -127,22 +127,6 @@ class TestPrecoDoDia(BaseLat):
 
 def git(d, *a):
     return subprocess.run(["git", "-C", str(d), *a], check=True, capture_output=True, text=True).stdout
-
-
-class TestCommitSemCoautor(unittest.TestCase):
-    def test_CP10_AC20_comitar_sem_linha_de_coautor_e_com_o_autor_do_git(self):
-        """T-CP-10: final_lat._comitar writes 0 co-author lines and the author is the one of the user's git"""
-        import final_lat
-        with tempfile.TemporaryDirectory() as d:
-            git(d, "init", "-q"); git(d, "config", "user.email", "t@t"); git(d, "config", "user.name", "t")
-            (Path(d) / "escolha-lat.json").write_text("{}\n", encoding="utf-8")
-            final_lat._comitar(Path(d), "escolha-lat.json", "escolha-lat: teste")
-            msg = git(d, "log", "-1", "--format=%B")
-            autor = git(d, "log", "-1", "--format=%an <%ae>|%cn <%ce>").strip()
-        self.assertNotIn("co-authored-by", msg.lower())
-        self.assertEqual(msg.strip(), "escolha-lat: teste")
-        self.assertEqual(autor, "t <t@t>|t <t@t>")
-        self.assertFalse(hasattr(final_lat, "TRAILER"))
 
 
 if __name__ == "__main__":

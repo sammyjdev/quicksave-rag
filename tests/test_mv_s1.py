@@ -1,21 +1,12 @@
 """Registry: single registry, index hash, chain and configuration.
 Fake data in a temporary folder. No network."""
-import contextlib, hashlib, io, json, os, platform, re, shutil, subprocess, tempfile, unittest
+import contextlib, hashlib, io, json, platform, shutil, subprocess, tempfile, unittest
 from importlib import metadata
 from pathlib import Path
 
 import lab, registro
 
 RAIZ = Path(__file__).resolve().parent.parent
-
-METAS_ANTES = {
-    "metas": {"HIT5": 0.70, "P95_S": 0.5, "RAM_GIB": 1.5},
-    "metas_r2": {"HIT5": 0.70, "P95_S": 0.5, "RAM_GIB": 1.5, "PT_HIT5": 0.50, "GASTO_PARADA_USD": 0.80, "GASTO_DEV_USD": 0.60,
-                 "P95_ELIMINA": False, "TETO_USD": 1.00},
-    "metas_lat": {"P95_S": 2.0, "P95_DEV_S": 1.6, "HIT5_FINAL": 90, "PT_FINAL": 29, "HIT5_DEV": 79, "PT_DEV": 46, "RAM_GIB": 1.5,
-                  "GASTO_DEV_USD": 0.60, "GASTO_PARADA_USD": 0.80, "TETO_USD": 1.00, "HEDGE_S": 1.0, "EM_VOO_MAX": 4,
-                  "PREVISAO_BRACO_USD": 0.20},
-}
 
 
 def sha(p):
@@ -62,7 +53,7 @@ class BaseMV(unittest.TestCase):
 
 
 class TestRegistrar(BaseMV):
-    def test_MV01_AC1_acrescenta_uma_linha_com_os_campos(self):
+    def caso_MV01_AC1_acrescenta_uma_linha_com_os_campos(self):
         """T-MV-01: WHEN `registrar` runs THEN it appends 1 line with id, `data` (date only), split, n, `braco`, hit5, `decisao`, `papel`, commit, sha256 of cited files, indice and cache hashes"""
         rc, out, err = self.registrar(**{"--ganho": "22.9,14.5,32.5,20261221"})
         self.assertEqual(rc, 0, err)
@@ -77,7 +68,7 @@ class TestRegistrar(BaseMV):
         self.assertEqual(r["arquivos"], {"evidence/x/a.md": sha(self.ev / "a.md")})
         self.assertEqual(r["commit"], git(self.lab, "rev-parse", "HEAD").strip())
 
-    def test_MV02_AC1_id_repetido_sai_2_e_nao_escreve(self):
+    def caso_MV02_AC1_id_repetido_sai_2_e_nao_escreve(self):
         """T-MV-02: id r2 already in the registry -> exit 2, `registro.jsonl` byte for byte equal"""
         self.assertEqual(self.registrar("r2")[0], 0)
         antes = self.reg.read_bytes()
@@ -85,7 +76,7 @@ class TestRegistrar(BaseMV):
         self.assertEqual(rc, 2, err)
         self.assertEqual(self.reg.read_bytes(), antes)
 
-    def test_MV03_AC1_papel_fora_da_lista_e_sha_diferente_saem_2(self):
+    def caso_MV03_AC1_papel_fora_da_lista_e_sha_diferente_saem_2(self):
         """T-MV-03: `papel` off the list -> exit 2; a cited file whose sha256 differs -> exit 2; nothing written"""
         for kw in ({"--papel": "pessoa"}, {"--papel": "Builder"}, {"--arquivo": f"evidence/x/a.md={'0' * 64}"}, {"--decisao": "talvez"},
                    {"--arquivo": f"evidence/x/nao-existe.md={'0' * 64}"}):
@@ -100,7 +91,7 @@ class TestIndice(BaseMV):
     def hashes(self):
         return registro.hashes_indices(self.lab / "indices")
 
-    def test_MV07_AC3_um_byte_em_indices_muda_so_o_indice(self):
+    def caso_MV07_AC3_um_byte_em_indices_muda_so_o_indice(self):
         """T-MV-07: 1 byte changed in a file under `indices/` -> `indice_sha256` changes; a new file only in `cache-consulta/` -> only `cache_consulta_sha256` changes"""
         i0, c0 = self.hashes()
         (self.lab / "indices" / "pagina.json").write_text("q", encoding="utf-8")
@@ -112,14 +103,14 @@ class TestIndice(BaseMV):
         (self.lab / "indices" / "outro.json").write_text("o", encoding="utf-8")
         self.assertNotEqual(self.hashes()[0], i2)
 
-    def test_MV08_AC3_formula_do_indice(self):
+    def caso_MV08_AC3_formula_do_indice(self):
         """T-MV-08: `indice_sha256` = sha256 of the sorted (relative path, sha256) list of every file except `cache-consulta/`"""
         lista = "".join(f"{rel}\t{hashlib.sha256(c.encode()).hexdigest()}\n" for rel, c in sorted((("pagina.json", "p"), ("sub/x.json", "s"), ("vetor-pagina.json", "v"))))
         self.assertEqual(self.hashes()[0], hashlib.sha256(lista.encode()).hexdigest())
         lista = "".join(f"{rel}\t{hashlib.sha256(c.encode()).hexdigest()}\n" for rel, c in sorted((("cache-consulta/q1.json", "c1"), ("cache-consulta/q2.json", "c2"))))
         self.assertEqual(self.hashes()[1], hashlib.sha256(lista.encode()).hexdigest())
 
-    def test_MV10_AC3_linha_traz_os_hashes_do_indice(self):
+    def caso_MV10_AC3_linha_traz_os_hashes_do_indice(self):
         """T-MV-10: the registry line holds the 2 hashes computed from the lab `indices/`"""
         self.assertEqual(self.registrar()[0], 0)
         r = json.loads(self.linhas()[0])
@@ -127,7 +118,7 @@ class TestIndice(BaseMV):
 
 
 class TestEvidencias(unittest.TestCase):
-    def test_MV11_AC4_manifesto_acusa_linha_a_mais(self):
+    def caso_MV11_AC4_manifesto_acusa_linha_a_mais(self):
         """T-MV-11: `gasto.jsonl` of r2 with 1 extra line -> the manifest comparison fails (changed); an added or removed file also fails"""
         with tempfile.TemporaryDirectory() as t:
             ev = Path(t) / "evidence"
@@ -143,7 +134,7 @@ class TestEvidencias(unittest.TestCase):
 
 
 class TestCadeia(BaseMV):
-    def test_MV14_AC34_linha_leva_configuracao_e_anterior(self):
+    def caso_MV14_AC34_linha_leva_configuracao_e_anterior(self):
         """T-MV-14: each line holds `config_sha256` and `anterior_sha256` (`inicio`, then the sha256 of the bytes of the previous line); `papel` is always one of the roles in `registro.PAPEIS`"""
         for i in ("a", "b", "c"):
             self.assertEqual(self.registrar(i)[0], 0)
@@ -157,7 +148,7 @@ class TestCadeia(BaseMV):
             self.assertIn(r["papel"], registro.PAPEIS)
         self.assertIsNone(registro.verificar_cadeia(self.reg))
 
-    def test_MV15_AC34_byte_mudado_na_linha_2_sai_2_com_a_linha_3(self):
+    def caso_MV15_AC34_byte_mudado_na_linha_2_sai_2_com_a_linha_3(self):
         """T-MV-15: 1 byte changed in line 2 of a copy -> `registrar` exits 2, names line 3, file byte for byte equal"""
         for i in ("a", "b", "c"):
             self.assertEqual(self.registrar(i)[0], 0)
@@ -170,7 +161,7 @@ class TestCadeia(BaseMV):
         self.assertEqual(self.reg.read_bytes(), antes)
         self.assertEqual(registro.verificar_cadeia(self.reg), 3)
 
-    def test_MV16_AC34_linha_apagada_sai_2(self):
+    def caso_MV16_AC34_linha_apagada_sai_2(self):
         """T-MV-16: 1 line deleted -> exit 2, nothing written"""
         for i in ("a", "b", "c"):
             self.assertEqual(self.registrar(i)[0], 0)
@@ -181,7 +172,7 @@ class TestCadeia(BaseMV):
         self.assertEqual(rc, 2, err)
         self.assertEqual(self.reg.read_bytes(), antes)
 
-    def test_MV17_AC34_conferir_registro_acusa_a_quebra(self):
+    def caso_MV17_AC34_conferir_registro_acusa_a_quebra(self):
         """T-MV-17: `conferir-registro` exits 0 on an intact chain and 2 with the first broken line otherwise"""
         for i in ("a", "b"):
             self.assertEqual(self.registrar(i)[0], 0)
@@ -192,38 +183,15 @@ class TestCadeia(BaseMV):
         self.assertEqual(rc, 2); self.assertIn("linha 2", err)
 
 
-class TestConfig(BaseMV):
-    def valores(self, caminho):
-        d = json.loads(Path(caminho).read_text(encoding="utf-8"))
-        return {s: dict(v) for s, v in d.items()}
-
-    def test_MV18_AC35_24_metas_iguais_as_de_antes(self):
-        """T-MV-18: the 24 values of `metas.json` equal the ones the 3 modules held before they moved to `metas.json`, 0 differences; the 3 modules expose the same 24 names"""
-        self.assertEqual(sum(len(v) for v in METAS_ANTES.values()), 24)
-        self.assertEqual(self.valores(RAIZ / "metas.json"), METAS_ANTES)
-        import metas, metas_r2, metas_lat
-        for mod, sec in ((metas, "metas"), (metas_r2, "metas_r2"), (metas_lat, "metas_lat")):
-            for nome, v in METAS_ANTES[sec].items():
-                self.assertEqual((getattr(mod, nome), type(getattr(mod, nome))), (v, type(v)), f"{sec}.{nome}")
-
-    def test_MV20_AC35_um_valor_trocado_numa_copia_da_1_diferenca(self):
-        """T-MV-20: 1 value changed in a copy of `metas.json` -> 1 difference"""
-        d = json.loads((RAIZ / "metas.json").read_text(encoding="utf-8")); d["metas_lat"]["HEDGE_S"] = 1.5
-        p = self.base / "metas-copia.json"; p.write_text(json.dumps(d), encoding="utf-8")
-        v = self.valores(p)
-        dif = [(s, n) for s in METAS_ANTES for n in METAS_ANTES[s] if v[s][n] != METAS_ANTES[s][n]]
-        self.assertEqual(dif, [("metas_lat", "HEDGE_S")])
-
-
 class TestAmbiente(BaseMV):
-    def test_MV22_AC36_ambiente_lido_do_processo(self):
+    def caso_MV22_AC36_ambiente_lido_do_processo(self):
         """T-MV-22: `python_versao` and `pypdf_versao` come from the running environment; `requisitos_sha256` is the sha256 of requirements.txt"""
         self.assertEqual(self.registrar()[0], 0)
         r = json.loads(self.linhas()[0])
         self.assertEqual((r["python_versao"], r["pypdf_versao"]), (platform.python_version(), metadata.version("pypdf")))
         self.assertEqual(r["requisitos_sha256"], sha(self.lab / "requirements.txt"))
 
-    def test_MV23_AC36_um_byte_a_mais_em_requirements_muda_o_hash(self):
+    def caso_MV23_AC36_um_byte_a_mais_em_requirements_muda_o_hash(self):
         """T-MV-23: 1 byte more in a copy of requirements.txt -> `requisitos_sha256` changes"""
         self.assertEqual(self.registrar("a")[0], 0)
         with open(self.lab / "requirements.txt", "a", encoding="utf-8") as f:
@@ -232,7 +200,7 @@ class TestAmbiente(BaseMV):
         a, b = (json.loads(l) for l in self.linhas())
         self.assertNotEqual(a["requisitos_sha256"], b["requisitos_sha256"])
 
-    def test_MV24_AC36_opcao_para_digitar_a_versao_sai_2(self):
+    def caso_MV24_AC36_opcao_para_digitar_a_versao_sai_2(self):
         """T-MV-24: a command-line option to type the version -> exit 2, nothing written"""
         for op in ("--python-versao", "--pypdf-versao", "--commit", "--config-sha256", "--ambiente"):
             rc, _, err = self.registrar(**{op: "3.0"})

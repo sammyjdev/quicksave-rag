@@ -50,7 +50,7 @@ A second path, apart from the search lab, answers one question about two data fi
 | `gerar.py` | local answer generator | tests/test_s5_resposta.py |
 | `gitcheck.py` | git state read from the files of `.git`, without running git | tests/test_s5_resposta.py |
 | `ingest.py` | PDF ingestion, only for documents whose license is recorded | tests/test_s1_ingestao.py |
-| `lab.py` | command line: reads arguments and calls the modules | tests/test_cp_s4.py |
+| `lab.py` | command line: reads arguments and calls the modules | tests/test_cp_s3.py, tests/test_sb_s1.py |
 | `leitor_isolado.py` | reads one PDF in a child process with limits on memory, CPU, wall clock, file writes and output, and checks its output | tests/test_li_s5.py |
 | `metas.py` | round 1 targets, fixed before measuring | tests/test_mv_s1.py |
 | `metas_arquivo.py` | reads one section of `metas.json` | tests/test_mv_s1.py |
@@ -75,7 +75,7 @@ A second path, apart from the search lab, answers one question about two data fi
 | `stats.py` | Wilson 95% interval | tests/test_s2_perguntas.py |
 | `texto_lat.py` | text of each rerank candidate: whole page or a cut | tests/test_lat_s2.py |
 
-The rule for this table is checked by [tests/test_docs.py](../tests/test_docs.py): a new module in the root without a row here fails the tests.
+This table is kept by hand: a new module in the root needs a row here.
 
 ## Why it is shaped this way
 

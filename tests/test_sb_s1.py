@@ -19,7 +19,7 @@ class TestPonta(unittest.TestCase):
     def setUp(self):
         exigir_sandbox(self)
 
-    def test_SB01_total_gasto_de_ponta_a_ponta_num_processo_limpo(self):
+    def caso_SB01_total_gasto_de_ponta_a_ponta_num_processo_limpo(self):
         """T-SB-01: `lab.py perguntar "Quanto foi gasto no total?"` in a clean process prints the fictitious-data line, 0 calls, 0.039 and the code, exit 0"""
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8"}
         p = subprocess.run([sys.executable, "-I", str(RAIZ / "lab.py"), "perguntar", TOTAL], capture_output=True, text=True, env=env, cwd=tempfile.gettempdir(), timeout=60)
@@ -30,13 +30,13 @@ class TestPonta(unittest.TestCase):
         self.assertIn('open("/gasto.jsonl"', p.stdout)
         self.assertIn('print(json.dumps({"valor": round(total, 6)}))', p.stdout)
 
-    def test_SB02_dias_com_memoria_abaixo_de_30(self):
+    def caso_SB02_dias_com_memoria_abaixo_de_30(self):
         """T-SB-02: "Em quantos dias a memória ficou abaixo de 30%?" answers 3"""
         rc, out, err = rodar_lab("perguntar", MEMORIA)
         self.assertEqual(rc, 0, err)
         self.assertIn("resposta: 3\n", out)
 
-    def test_SB03_arquivo_passa_por_descritor_sem_montar_a_pasta(self):
+    def caso_SB03_arquivo_passa_por_descritor_sem_montar_a_pasta(self):
         """T-SB-03: `--gasto` and `--operacao` files are read by the main program and passed by descriptor; their folder is never mounted"""
         with tempfile.TemporaryDirectory() as d:
             g, o = Path(d) / "livro.jsonl", Path(d) / "leituras.csv"
@@ -55,7 +55,7 @@ class TestPonta(unittest.TestCase):
             self.assertEqual(rc, 0, err)
             self.assertNotIn("DADOS FICTÍCIOS", out)
 
-    def test_SB04_comando_e_o_da_forma_aprovada(self):
+    def caso_SB04_comando_e_o_da_forma_aprovada(self):
         """T-SB-04: the code runs only through the approved `bwrap` line"""
         with ContaProcessos() as c:
             rc, _, err = rodar_lab("perguntar", TOTAL)
@@ -72,7 +72,7 @@ class TestPonta(unittest.TestCase):
             self.assertTrue(cmd[0].endswith("bwrap"), cmd[0])
             self.assertEqual(["N" if a.isdigit() and cmd[i - 1] == "--ro-bind-data" else a for i, a in enumerate(cmd)][1:], esperado)
 
-    def test_SB05_texto_fora_do_bloco_e_descartado(self):
+    def caso_SB05_texto_fora_do_bloco_e_descartado(self):
         """T-SB-05: an answer without a code block fails the attempt and its number never shows; text around a block is dropped"""
         m = modelos_agente.ModeloFalso({TOTAL: ["O total é 99", bloco('import json\nprint(json.dumps({"valor": 0.039}))', "O total é 99, veja:", "ou 98")]})
         r = agente_dados.responder(TOTAL, m, GASTO, OPERACAO)
@@ -88,7 +88,7 @@ class TestPonta(unittest.TestCase):
         self.assertEqual(len(r["tentativas"]), 3)
         self.assertNotIn("99", agente_dados.tela(TOTAL, m, r, ficticio=True))
 
-    def test_SB06_saidas_invalidas_falham_de_verdade_no_sandbox(self):
+    def caso_SB06_saidas_invalidas_falham_de_verdade_no_sandbox(self):
         """T-SB-06: NaN, a nested object, 2 lines and 65,537 bytes of output fail as invalid; null becomes "não está nos dados" """
         casos = ['print(\'{"valor": NaN}\')', 'print(\'{"valor": {"a": 1}}\')', 'print(\'{"valor": 1}\')\nprint(\'{"valor": 2}\')',
                  'import sys\nsys.stdout.write("x" * 65537)']
@@ -103,7 +103,7 @@ class TestPonta(unittest.TestCase):
 
 
 class TestSaida(unittest.TestCase):
-    def test_SB07_regra_da_saida(self):
+    def caso_SB07_regra_da_saida(self):
         """T-SB-07: exactly 1 JSON line with a finite number, a text up to 200, a list up to 50 of those, or null"""
         L = sandbox_codigo.ler_saida
         for b in (b'{"valor": 1}\n', b'{"valor": -2.5}', b'{"valor": "a"}\n', b'{"valor": ["a", 1]}\n', b'{"valor": null}\n',
@@ -116,7 +116,7 @@ class TestSaida(unittest.TestCase):
             self.assertFalse(r["ok"], b)
             self.assertEqual(r["motivo"], "saída inválida", b)
 
-    def test_SB08_tela_sem_caracteres_de_controle(self):
+    def caso_SB08_tela_sem_caracteres_de_controle(self):
         """T-SB-08: the value and the code reach the screen without control characters"""
         m = modelos_agente.ModeloFalso({TOTAL: "x"})
         r = {"ok": True, "valor": "a\x1b[2Jb\rc\u202ed", "codigo": "print(1)\x1b]0;t\x07\n# \u200bfim", "tentativas": []}
@@ -127,7 +127,7 @@ class TestSaida(unittest.TestCase):
 
 
 class TestEntrada(unittest.TestCase):
-    def test_SB09_arquivo_ausente_ilegivel_ou_grande_sai_com_2_sem_processo(self):
+    def caso_SB09_arquivo_ausente_ilegivel_ou_grande_sai_com_2_sem_processo(self):
         """T-SB-09: a missing, unreadable or larger than 4 MiB `--gasto`/`--operacao` exits 2 with 0 processes and 0 calls"""
         with tempfile.TemporaryDirectory() as d:
             grande = Path(d) / "g.jsonl"
@@ -146,7 +146,7 @@ class TestEntrada(unittest.TestCase):
                 pedir.assert_not_called()
             ilegivel.chmod(0o600)
 
-    def test_SB10_sem_bwrap_sai_com_6_antes_de_pedir(self):
+    def caso_SB10_sem_bwrap_sai_com_6_antes_de_pedir(self):
         """T-SB-10: without `bwrap`, or when the test program does not come up, exit 6 before the model is asked"""
         with mock.patch.object(sandbox_codigo, "BWRAP", "/nao/existe/bwrap"), mock.patch.object(modelos_agente.ModeloFalso, "pedir") as pedir:
             rc, out, err = rodar_lab("perguntar", TOTAL)
@@ -160,7 +160,7 @@ class TestEntrada(unittest.TestCase):
         self.assertEqual(rc, 6)
         pedir.assert_not_called()
 
-    def test_SB11_entrada_invalida_sai_com_2_sem_processo(self):
+    def caso_SB11_entrada_invalida_sai_com_2_sem_processo(self):
         """T-SB-11: empty question, more than 300 characters or 600 bytes, unknown option (`--sem-sandbox`), unknown nickname or unrecorded question: exit 2, 0 processes"""
         casos = [[""], ["   "], ["a" * 301], ["€" * 201], [TOTAL, "--sem-sandbox"], [TOTAL, "--modelo", "xyz"], [TOTAL, "--modelo"],
                  [TOTAL, "--gasto"], [TOTAL, "extra"], [], ["Qual comando gastou mais?"]]

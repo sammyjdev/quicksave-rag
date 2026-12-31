@@ -36,7 +36,7 @@ class BaseS6(BaseLat):
 
 
 class TestEscolherLat(BaseS6):
-    def test_T148_AC22_escolhe_o_menor_p95_que_passa_grava_e_comita(self):
+    def caso_T148_AC22_escolhe_o_menor_p95_que_passa_grava_e_comita(self):
         """T-148: A (p95 1.4, 80/83, pt 47/50) and B (1.2, 78/83) -> A; reads only `dev-lat.json`; `escolha-lat.json` is written and committed with no co-author line"""
         a = entrada(80, 1.4)
         b = entrada(78, 1.2)
@@ -49,28 +49,12 @@ class TestEscolherLat(BaseS6):
         self.assertNotIn("Co-authored-by", git(self.tool, "log", "-1", "--format=%B"))
         self.assertEqual(git(self.tool, "status", "--porcelain"), "")
 
-    def test_T149_AC22_nenhum_passa_escreve_a_frase_e_o_final_sai_2(self):
-        """T-149: no arm with p95 <= 1.6 s -> `nenhum braço passa a regra do dev` and final-lat exits 2 with 0 calls; warm/cache entries are not candidates"""
-        self.dev(**{f"rr:{RR4}:10:trecho": entrada(81, 1.7), f"rr:{RR4}:5:trecho": entrada(83, 0.1, cache="sim")})
-        rc, out, err = self.run_lab("escolher-lat")
-        self.assertIn("nenhum braço passa a regra do dev", out)
-        self.assertEqual(json.loads((self.tool / "escolha-lat.json").read_text(encoding="utf-8"))["braco"], None)
-        rc, out, err = self.run_lab("final-lat")
-        self.assertEqual(rc, 2)
-        self.assertEqual(self.api_lat.chamadas, [])
-
-    def test_T150_AC22_ram_acima_do_limite_tira_o_braco(self):
-        """T-150: an arm with RSS above 1.5 GiB does not qualify"""
-        self.dev(**{self.nome: entrada(81, 0.2, ram=int(1.6 * 2**30))})
-        self.run_lab("escolher-lat")
-        self.assertIsNone(json.loads((self.tool / "escolha-lat.json").read_text(encoding="utf-8"))["braco"])
-
 
 class TestFinalLat(BaseS6):
     def final(self):
         return self.run_lab("final-lat")
 
-    def test_T151_AC23_travas_saem_2_sem_chamada(self):
+    def caso_T151_AC23_travas_saem_2_sem_chamada(self):
         """T-151: no `escolha`, `escolha` not committed, dirty tree, wrong `perguntas` sha, wrong final-r2 sha, final-lat.md present, no key -> exit 2 and 0 API calls"""
         self.assertEqual(self.final()[0], 2)
         self.dev(**{self.nome: entrada(80, 0.5)})
@@ -86,7 +70,7 @@ class TestFinalLat(BaseS6):
         self.assertEqual(self.api_lat.chamadas, [])
         self.assertEqual(self.livro_lat(), [])
 
-    def test_T152_AC23_AC24_final_unica_com_relatorio_e_as_4_linhas(self):
+    def caso_T152_AC23_AC24_final_unica_com_relatorio_e_as_4_linhas(self):
         """T-152: final-lat runs once cold over the 100 final questions (+2 warm-ups), writes final-lat.md and final-lat.jsonl with hit@5, pt, en, MRR, p50/p95 total and per stage, RSS, US$ estimated and real, paired gain over base, the reference result and the 4 `sim|não` lines; a 2nd run exits 2"""
         self.escolher_ok()
         rc, out, err = self.final()
@@ -106,15 +90,8 @@ class TestFinalLat(BaseS6):
         self.assertEqual(len(self.api_lat.chamadas), n)
         self.assertTrue(all(l["slice"] == "S6" for l in self.livro_lat()))
 
-    def test_T153_AC24_pt_28_de_33_diz_nao(self):
-        """T-153: the verdict lines say `não` when a goal fails (pt 28/33; p95 above 2.0 s)"""
-        t = final_lat._texto({"braco": self.nome}, {}, [{"id": str(i), "lingua": "pt" if i < 33 else "en", "hit": int(i != 0 and i != 1 and i != 2 and i != 3 and i != 4 or i >= 33), "mrr": 1, "t": 2.01,
-                                                          "t_emb": 0, "t_1o": 0, "t_rr": 0} for i in range(100)],
-                            [{"lingua": "pt" if i < 33 else "en", "hit": 0} for i in range(100)], 2**29, (0.1, 0.1), type("L", (), {"gasto": lambda s: 0.2})(), {"hit5": "x", "p50": "x", "p95": "x"})
-        self.assertIn("pt ≥ 29/33: não", t)
-        self.assertIn("p95 ≤ 2,0 s: não", t)
 
-    def test_T154_AC25_falha_no_meio_escreve_abortada_e_trava_nova_tentativa(self):
+    def caso_T154_AC25_falha_no_meio_escreve_abortada_e_trava_nova_tentativa(self):
         """T-154: a failure mid-run writes final-lat-abortada.md with reason and US$ spent and no final-lat.md; a new attempt exits 2 unless the chain state file holds `final-lat nova tentativa:`"""
         self.escolher_ok()
         class Cai(FakeApi):

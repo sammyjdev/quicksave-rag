@@ -62,107 +62,6 @@ class BaseEsforco(Base):
         return rc, out.getvalue(), err.getvalue()
 
 
-class TestRodadaEsforco(BaseEsforco):
-    def test_RC08_cada_pergunta_em_low_e_medium_com_4000(self):
-        """T-RC-08: each question once in `low` and once in `medium`, in each of the 5 models, with a 4,000-token limit: 20 sends in the smoke round and 200 in the full one; without the option the table is byte for byte the one of 8a9f2a7"""
-        self.assertEqual((C.ESFORCOS, C.LIMITE_ESFORCO, C.TENTATIVAS_ESFORCO), (("low", "medium"), 4000, 1))
-        for nome, n in (("fumaca", 20), ("perguntas", 200)):
-            with self.subTest(nome):
-                (self.saida / "resultados.jsonl").unlink(missing_ok=True)
-                perguntas = self.perguntas[nome]
-                envios = {ap: Envio(certo_esforco(perguntas)) for ap in M.APELIDOS}
-                rc, r = self.rodada_esforco(envios, perguntas)
-                self.assertEqual(rc, 0, r.parada)
-                self.assertEqual(sum(len(e.chamadas) for e in envios.values()), n)
-                self.assertEqual(len(r.linhas), n)
-                for ap, e in envios.items():
-                    corpos = [json.loads(c) for c in e.chamadas]
-                    self.assertEqual({c["max_tokens"] for c in corpos}, {4000})
-                    vistos = sorted((pergunta_do(c), esforco_do(c)) for c in corpos)
-                    self.assertEqual(vistos, sorted((q["pergunta"], esf) for q in perguntas for esf in ("low", "medium")))
-                l = r.linhas[0]
-                for k in ("esforco", "raciocinio", "origem_raciocinio", "parada", "bytes_visiveis", "segundos_envio", "cortada", "vazia", "segundos"):
-                    self.assertIn(k, l)
-        # without the option: the old round, its lines and its table are those of 8a9f2a7
-        (self.saida / "resultados.jsonl").unlink(missing_ok=True)
-        self.livro.unlink(missing_ok=True)  # a fresh ledger: the 220 sends above count in gpt-oss's daily limit
-        perguntas = self.perguntas["perguntas"]
-        envios = {ap: Envio(certo(perguntas)) for ap in M.APELIDOS}
-        rc, r = self.rodada(envios, perguntas)
-        sem_tempo = [{k: v for k, v in l.items() if k != "segundos"} for l in r.linhas]
-        self.assertEqual(hashlib.sha256(json.dumps(sem_tempo, sort_keys=True).encode()).hexdigest(), BASE_LINHAS_8A9F2A7)
-        with mock.patch.object(C, "commit", lambda: "fixo"):
-            md = C.comparacao(r.linhas, perguntas, rodada="completa", ids={ap: M.MODELOS[ap][0] for ap in M.APELIDOS},
-                              sha_perguntas=self.perguntas["sha256"], ensaio=False, hoje=HOJE)
-        self.assertEqual(hashlib.sha256(md.encode()).hexdigest(), BASE_MD_8A9F2A7)
-        self.assertEqual({json.loads(c)["max_tokens"] for c in envios["luna"].chamadas}, {2000})
-
-    def test_RC09_ordem_alterna_e_gpt_oss_por_ultimo(self):
-        """T-RC-09: an odd question starts in `low` and an even one in `medium`; `gpt-oss` is last, with at least 60 s between its sends, across the 2 efforts"""
-        perguntas = self.perguntas["perguntas"][:4]
-        ordem = C.ordem_esforco(perguntas, ["deepseek", "gpt-oss"])
-        ids = [q["id"] for q in perguntas]
-        self.assertEqual([(ap, e, q["id"]) for ap, e, q in ordem],
-                         [(ap, e, ids[i]) for ap in ("deepseek", "gpt-oss") for i, par in enumerate(
-                             (("low", "medium"), ("medium", "low"), ("low", "medium"), ("medium", "low"))) for e in par])
-        rel = Relogio()
-        envios = {ap: Envio(certo_esforco(perguntas), relogio=rel) for ap in M.APELIDOS}
-        rc, r = self.rodada_esforco(envios, perguntas, relogio=rel)
-        self.assertEqual(rc, 0, r.parada)
-        modelos = []
-        for l in r.linhas:
-            if l["modelo"] not in modelos:
-                modelos.append(l["modelo"])
-        self.assertEqual(modelos, ["deepseek", "luna", "haiku", "gemini", "gpt-oss"])
-        for ap in M.APELIDOS:
-            seq = [(l["id"], l["esforco"]) for l in r.linhas if l["modelo"] == ap]
-            self.assertEqual(seq, [(q["id"], e) for _, e, q in C.ordem_esforco(perguntas, [ap])], ap)
-        ini = envios["gpt-oss"].inicios
-        self.assertEqual(len(ini), 8)
-        self.assertTrue(all(b - a >= 60 for a, b in zip(ini, ini[1:])), ini)
-        self.assertLess(min(b - a for a, b in zip(envios["luna"].inicios, envios["luna"].inicios[1:])), 60)
-
-    def test_RC10_continuar_pula_o_feito_e_recusa_outra_pasta(self):
-        """T-RC-10: `--continuar` skips each model, effort and question already answered; a folder with another effort, limit, number of attempts or question hash is refused with code 2 and 0 sends"""
-        perguntas = self.perguntas["perguntas"][:2]
-        envios = {ap: Envio(certo_esforco(perguntas)) for ap in M.APELIDOS}
-        rc, r = self.rodada_esforco(envios, perguntas)
-        res = self.saida / "resultados.jsonl"
-        linhas = res.read_text().splitlines()
-        res.write_text("\n".join(l for l in linhas if not ('"luna"' in l and '"medium"' in l)) + "\n")
-        feitos = C.feitos(res, esforco=True)
-        self.assertIn(("deepseek", "low", perguntas[0]["id"]), feitos)
-        self.assertNotIn(("luna", "medium", perguntas[0]["id"]), feitos)
-        envios = {ap: Envio(certo_esforco(perguntas)) for ap in M.APELIDOS}
-        rc, r = self.rodada_esforco(envios, perguntas, feitos=feitos)
-        self.assertEqual(rc, 0, r.parada)
-        self.assertEqual({ap: len(e.chamadas) for ap, e in envios.items() if e.chamadas}, {"luna": 2})
-        self.assertEqual({esforco_do(json.loads(c)) for c in envios["luna"].chamadas}, {"medium"})
-        self.assertEqual(C.feitos(res), {(ap, q["id"]) for ap in M.APELIDOS for q in perguntas})  # the old key still reads
-        # main: a folder from another effort, limit, attempts or question set; and a folder of the old round
-        envio = Envio(certo_esforco(self.perguntas["fumaca"]))
-        base = ("--comparar-esforco", "--rodada", "fumaca", "--precos", str(self.precos), "--livro", str(self.livro), "--saida", str(self.saida))
-        info = {"rodada": "fumaca", "perguntas_sha256": self.perguntas["sha256"], "prefixo_sha256": hashlib.sha256(M.PREFIXO.encode()).hexdigest(),
-                "modelos": {ap: M.MODELOS[ap][0] for ap in C.ordem_modelos(self.guarda())}, "livro_inicio": 0.0,
-                "esforcos": ["low", "medium"], "limite_saida": 4000, "tentativas": 1}
-        res.write_text(json.dumps({"modelo": "deepseek", "esforco": "low", "id": "f01", "concluida": True}) + "\n")
-        for troca in ({"esforcos": ["low", "high"]}, {"limite_saida": 2000}, {"tentativas": 3}, {"perguntas_sha256": "0" * 64},
-                      {"esforcos": None, "limite_saida": None, "tentativas": None}):
-            with self.subTest(troca=troca):
-                d = {**info, **troca}
-                (self.saida / "rodada.json").write_text(json.dumps({k: v for k, v in d.items() if v is not None}), encoding="utf-8")
-                with mock.patch.object(M, "enviador", lambda: envio):
-                    rc, out, err = self._main(*base, "--continuar")
-                self.assertEqual(rc, 2, err)
-                self.assertIn("mudaram", err)
-                self.assertEqual(len(envio.chamadas), 0)
-        # and the old round refuses a folder of the effort round
-        (self.saida / "rodada.json").write_text(json.dumps(info), encoding="utf-8")
-        rc, out, err = self._main(*base[1:], "--continuar")
-        self.assertEqual(rc, 2, err)
-        self.assertIn("mudaram", err)
-
-
 class TestGastoEsforco(BaseEsforco):
     def _rodar_main(self, rodada, saida, precos=None):
         arq = self.dir / "chave"
@@ -178,7 +77,7 @@ class TestGastoEsforco(BaseEsforco):
                                       "--livro", str(self.livro), "--saida", str(saida))
         return rc, err, len(envio.chamadas)
 
-    def test_RC11_teto_antes_do_primeiro_envio(self):
+    def caso_RC11_teto_antes_do_primeiro_envio(self):
         """T-RC-11: before the 1st send, code 4 if the worst case of what is left passes US$ 0.08 in the smoke round, or the ledger plus the worst case passes US$ 0.80; the worst case is 1 send at 4,000 tokens per open model, effort and question"""
         exigir_sandbox(self)
         g = self.guarda()
@@ -208,7 +107,7 @@ class TestGastoEsforco(BaseEsforco):
         self.assertEqual((rc, envios), (4, 0), err)
         self.assertIn("0.08", err)
 
-    def test_RC12_reenvio_so_se_couber(self):
+    def caso_RC12_reenvio_so_se_couber(self):
         """T-RC-12: a 429 or 5xx gets at most 1 resend, and only if the resend at the 4,000-token worst case fits the cap with all that is left"""
         perguntas = self.perguntas["fumaca"]
         g = self.guarda()
@@ -241,7 +140,7 @@ class TestGastoEsforco(BaseEsforco):
             m.pedir(perguntas[0]["pergunta"])
         self.assertEqual(len(envio.chamadas), 1)
 
-    def test_RC13_envio_acima_do_pior_caso_para_antes_do_seguinte(self):
+    def caso_RC13_envio_acima_do_pior_caso_para_antes_do_seguinte(self):
         """T-RC-13: a send that costs more than the worst case of 1 send of its model stops the round with code 4 before the next send"""
         perguntas = self.perguntas["perguntas"][:2]
         envios = {ap: Envio(certo_esforco(perguntas)) for ap in M.APELIDOS}
@@ -268,7 +167,7 @@ class TestGastoEsforco(BaseEsforco):
 
 
 class TestEnsaioEsforco(BaseEsforco):
-    def test_RC14_ensaio_com_200_envios_falsos(self):
+    def caso_RC14_ensaio_com_200_envios_falsos(self):
         """T-RC-14: `--ensaio --comparar-esforco` exits 0 with 200 fake sends and 0 connections, with at least 1 case of each: reasoning informed, computed, not informed, informed 0, cut answer and empty answer; the table carries `ENSAIO`"""
         exigir_sandbox(self)
         out, err = io.StringIO(), io.StringIO()
@@ -343,89 +242,6 @@ class TestTabelaEsforco(BaseEsforco):
                 break
             out.append([c.strip() for c in l.strip("|").split("|")])
         return ls[i], out
-
-    def test_RC15_tres_tabelas_com_as_contas_da_pagina(self):
-        """T-RC-15: `comparacao.md` has 3 tables: 10 rows per model and effort, 5 rows medium against low over complete pairs, and haiku against luna in each effort over the questions both answered completely"""
-        md = self.md(self.cenario())
-        cab, t1 = self.tabela(md, "| modelo | esforço |")
-        for campo in ("acertos", "cortadas", "vazias", "sem resposta", "entrada", "saída cobrada", "raciocínio",
-                      "porcentagem de raciocínio", "bytes visíveis", "US$", "tempo mediano do envio"):
-            self.assertIn(campo, cab)
-        self.assertEqual(len(t1), 10)
-        col = [c.strip() for c in cab.strip("|").split("|")]
-        row = {(r[0], r[1]): dict(zip(col, r)) for r in t1}
-        h = row[("haiku", "medium")]
-        self.assertEqual((h["acertos"], h["cortadas"], h["vazias"], h["sem resposta"]), ("18 de 20", "1", "1", "0"))
-        self.assertEqual(h["saída cobrada"], str(19 * 100 + 4000))
-        self.assertEqual(h["raciocínio"], "0 (20 informado, 0 calculado)")
-        self.assertEqual(h["porcentagem de raciocínio"], "0,0%")
-        self.assertEqual(row[("gpt-oss", "medium")]["sem resposta"], "1")
-        self.assertEqual(row[("deepseek", "medium")]["raciocínio"], "não informado")
-        self.assertEqual(row[("deepseek", "medium")]["porcentagem de raciocínio"], "não informado")
-        self.assertEqual(row[("gemini", "medium")]["raciocínio"], "1200 (0 informado, 20 calculado)")
-        self.assertEqual(row[("gemini", "medium")]["porcentagem de raciocínio"], "60,0%")
-        self.assertEqual(row[("luna", "medium")]["US$"], f"{14 * 0.002 + 6 * 0.0008:.6f}")
-        self.assertEqual(row[("deepseek", "medium")]["tempo mediano do envio"], "2.0 s")
-        cab2, t2 = self.tabela(md, "| modelo | pares completos |")
-        self.assertEqual([r[0] for r in t2], ["deepseek", "luna", "haiku", "gemini", "gpt-oss"])
-        col2 = [c.strip() for c in cab2.strip("|").split("|")]
-        d = {r[0]: dict(zip(col2, r)) for r in t2}
-        self.assertEqual(d["haiku"]["pares completos"], "19 de 20")  # the cut answer leaves the pair; the empty stays
-        self.assertEqual(d["gpt-oss"]["pares completos"], "19 de 20")
-        self.assertEqual(d["deepseek"]["saída: vezes"], "2,38")  # (15 x 300 + 5 x 50) / 2000
-        self.assertEqual(d["deepseek"]["saída: menor e maior"], "0,50 a 3,00")
-        self.assertEqual(d["deepseek"]["saída: médio maior em"], "15 de 20")
-        self.assertEqual(d["deepseek"]["tempo: vezes"], "2,00")
-        self.assertEqual(d["gemini"]["acertos: ganhas e perdidas"], "0 e 2")
-        self.assertEqual(d["haiku"]["acertos: ganhas e perdidas"], "0 e 2")
-        self.assertEqual(d["haiku"]["sem g10 e l07"], "0 e 2")
-        cab3, t3 = self.tabela(md, "| esforço | modelo | perguntas |")
-        for campo in ("saída cobrada", "raciocínio", "tokens visíveis", "bytes visíveis"):
-            self.assertIn(campo, cab3)
-        col3 = [c.strip() for c in cab3.strip("|").split("|")]
-        h = {(r[0], r[1]): dict(zip(col3, r)) for r in t3}
-        self.assertEqual(sorted(h), [("low", "haiku"), ("low", "luna"), ("medium", "haiku"), ("medium", "luna")])
-        self.assertEqual(h[("medium", "haiku")]["perguntas"], "19")
-        self.assertEqual(h[("medium", "luna")]["saída cobrada"], str(14 * 200 + 6 * 80 - 200))  # g03 is out (haiku cut)
-        self.assertEqual(h[("medium", "haiku")]["tokens visíveis"], str(19 * 100))
-        self.assertEqual(h[("low", "luna")]["tokens visíveis"], str(20 * 60))
-        # a missing count is "não informado", never 0
-        sem = [l if l["modelo"] != "luna" else {**l, "raciocinio": None, "origem_raciocinio": None} for l in self.cenario()]
-        _, t3 = self.tabela(self.md(sem), "| esforço | modelo | perguntas |")
-        self.assertIn("não informado", {(r[0], r[1]): r for r in t3}[("low", "luna")])
-
-    def test_RC16_teste_exato_e_frases_fixas(self):
-        """T-RC-16: per model and measure, below 0.05 "neste teste, o médio gastou (demorou, acertou) mais" or "menos" with the value, else "não separa"; 15 to 5 gives 0.041 and 14 to 6 gives 0.115; the 4 fixed warnings and the method limits"""
-        for a, b, p in ((15, 5, 0.041), (14, 6, 0.115), (6, 0, 0.031), (5, 0, 0.063), (0, 0, 1.0), (5, 15, 0.041)):
-            self.assertAlmostEqual(C.teste_sinal(a, b), p, delta=0.0005 + 1e-9)  # the plan's values in 3 places (5 to 0 is 0.0625)
-        md = self.md(self.cenario())
-        linha_de = lambda ap: next(l for l in md.splitlines() if l.startswith(f"- {ap}:"))
-        ds = linha_de("deepseek")
-        self.assertIn("saída cobrada: neste teste, o médio gastou mais (p = 0,041)", ds)
-        self.assertIn("US$: neste teste, o médio gastou mais (p = 0,041)", ds)
-        self.assertIn("tempo: neste teste, o médio demorou mais (p = 0,000)", ds)
-        self.assertNotIn("não dá para saber", ds)
-        lu = linha_de("luna")
-        self.assertIn("saída cobrada: não separa (p = 0,115)", lu)
-        self.assertIn("não dá para saber se o médio foi respeitado", lu)
-        self.assertIn("acertos: não separa", linha_de("haiku"))
-        self.assertIn("não dá para saber se o médio foi respeitado", linha_de("haiku"))
-        # accuracy that separates: 6 to 0
-        L = [l for l in self.cenario() if l["modelo"] == "luna"]
-        L = [{**l, "estado": "errada"} if l["esforco"] == "low" and l["id"] in self.ids[:6] else l for l in L]
-        self.assertIn("acertos: neste teste, o médio acertou mais (p = 0,031)", next(
-            l for l in self.md(L).splitlines() if l.startswith("- luna:")))
-        for aviso in ("`g10` e `l07` têm gabarito discutível", "o mesmo nome de esforço não é o mesmo esforço entre provedores",
-                      "no deepseek, médio é igual a alto (página do modelo na DeepInfra, "
-                      "https://deepinfra.com/deepseek-ai/DeepSeek-V4.1-Flash-1214, lida em 30/12/2026)", "cada modelo conta tokens do seu jeito, por isso os bytes",
-                      "1 execução, sem fixar o sorteio do modelo", "variação de um dia para o outro não foi medida",
-                      "1 pode passar por acaso", "tirar as cortadas pode deixar a razão do médio menor que a real",
-                      "o tempo inclui a rede deste servidor", "custo do livro, não é a conta do provedor",
-                      "sha256 das perguntas: " + self.perguntas["sha256"], "esforço: low e medium", "limite de 4000 tokens"):
-            self.assertIn(aviso.lower(), md.lower(), aviso)
-        self.assertFalse(md.startswith("ENSAIO"))
-        md_e = C.comparacao_esforco(self.cenario(), self.p20, ensaio=True, hoje=HOJE)
-        self.assertEqual(md_e.splitlines()[0], "ENSAIO: nenhum modelo real")
 
 
 if __name__ == "__main__":

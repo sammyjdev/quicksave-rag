@@ -9,7 +9,7 @@ The lab reads its documents with pypdf. A PDF that makes the reader spin or swel
 - Its input is closed, its working folder is `/`, and it runs in its own process group, so the whole group can be stopped at once.
 - Its output is one JSON text: the pypdf version and a list of texts, one per page. The parent checks that shape before it uses any of it.
 - When the child ends, the parent stops reading even if a program the child started still holds the output open, and it kills the group before it collects the child's exit (T-LI-15).
-- A relative path is made absolute before the child gets it, because the child runs in `/` (T-LI-14).
+- A relative path is made absolute before the child gets it, because the child runs in `/`.
 
 ## Limits
 
